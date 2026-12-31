@@ -22,27 +22,32 @@ import sys
 
 import lmd_willow_iqm as m
 
-PREREG = "PRE_LAB_WILLOW_IQM_v2.md"
-PREREG_SHA = "b29799f42ac868e4a5536805fd5b4ffea5653cfe15d92de75f35f2d3302a8498"
-
-
 def assert_prereg(workdir="."):
     """Abort on any pre-registration mismatch. No exceptions, no override flag."""
     import hashlib
-    path = os.path.join(workdir, PREREG)
+    proto = m.PROTOCOLS[m.ACTIVE_PROTOCOL]
+    path = os.path.join(workdir, proto["prereg"])
     if not os.path.exists(path):
-        sys.exit(f"ABORT: {PREREG} missing — cannot run without a pre-registration")
+        sys.exit(f"ABORT: {proto['prereg']} missing — cannot run without a "
+                 f"pre-registration")
     got = hashlib.sha256(open(path, "rb").read()).hexdigest()
-    if got != PREREG_SHA:
-        sys.exit(f"ABORT: pre-registration hash mismatch\n  expected {PREREG_SHA}\n"
-                 f"  got      {got}\nThe frozen design has been edited. Stop.")
-    print(f"[prereg] {PREREG} verified ({got[:16]}…)")
+    if got != proto["sha"]:
+        sys.exit(f"ABORT: pre-registration hash mismatch for {m.ACTIVE_PROTOCOL}\n"
+                 f"  expected {proto['sha']}\n  got      {got}\n"
+                 f"The frozen design has been edited. Stop.")
+    print(f"[prereg] {m.ACTIVE_PROTOCOL} {proto['prereg']} verified ({got[:16]}…)  "
+          f"K_MAX={m.K_MAX}  manifest={proto['n_circuits']}")
 
 
 def require_verify(workdir="."):
     """Gate every paid action behind a passing zero-cost verification."""
-    print("[verify] running verify_design.py (0 credits)…")
-    r = subprocess.run([sys.executable, "verify_design.py"], cwd=workdir)
+    # The protocol MUST be propagated to the subprocess. Without it the child
+    # defaults to the active-protocol constant and would verify a different
+    # K_MAX than the one the parent just hash-verified -- reporting "verified
+    # under v2" while actually exercising v3.
+    print(f"[verify] running verify_design.py under {m.ACTIVE_PROTOCOL} (0 credits)…")
+    r = subprocess.run([sys.executable, "verify_design.py", m.ACTIVE_PROTOCOL],
+                       cwd=workdir)
     if r.returncode != 0:
         sys.exit("ABORT: verify_design.py failed. Not spending credits on a design "
                  "that cannot reproduce its own reference values.")
@@ -104,9 +109,11 @@ def cmd_sweep(a):
     if len(chain) != m.N_CHAIN:
         sys.exit(f"ABORT: need {m.N_CHAIN} qubits, got {len(chain)}")
 
+    expected = m.PROTOCOLS[m.ACTIVE_PROTOCOL]["n_circuits"]
     specs = m.build_circuit_specs()
-    if len(specs) != 185:
-        sys.exit(f"ABORT: manifest is {len(specs)} circuits, expected 185")
+    if len(specs) != expected:
+        sys.exit(f"ABORT: manifest is {len(specs)} circuits, expected {expected} "
+                 f"under {m.ACTIVE_PROTOCOL}")
     sha = m.manifest_sha256(specs, chain)
     m.check_double_submit(".", sha)
 
@@ -122,7 +129,8 @@ def cmd_sweep(a):
                 for s in specs]
     jobs, job_ids = m.submit_batched(be, circuits)
     m.record_submission(".", sha, job_ids, chain,
-                        {"qpu": a.qpu, "prereg_sha": PREREG_SHA})
+                        {"qpu": a.qpu, "protocol": m.ACTIVE_PROTOCOL,
+                         "prereg_sha": m.PROTOCOLS[m.ACTIVE_PROTOCOL]["sha"]})
     print(f"[guard] recorded {len(job_ids)} job ids in {m.GUARD_FILE}")
 
     results = m.wait_and_collect(jobs)
@@ -136,7 +144,8 @@ def cmd_sweep(a):
     rep = m.analyze_counts(counts)
     rep["chain"] = chain
     rep["job_ids"] = job_ids
-    rep["prereg_sha"] = PREREG_SHA
+    rep["prereg_sha"] = m.PROTOCOLS[m.ACTIVE_PROTOCOL]["sha"]
+    rep["protocol"] = m.ACTIVE_PROTOCOL
     m.write_signed_report(rep, counts)
 
 
@@ -154,7 +163,8 @@ def cmd_fetch(a):
         print(f"[fetch] {jid.strip()} -> {len(res.results)} circuits")
     rep = m.analyze_counts(counts)
     rep["job_ids"] = a.jobs.split(",")
-    rep["prereg_sha"] = PREREG_SHA
+    rep["prereg_sha"] = m.PROTOCOLS[m.ACTIVE_PROTOCOL]["sha"]
+    rep["protocol"] = m.ACTIVE_PROTOCOL
     rep["note"] = "re-fetched from IQM by job id"
     m.write_signed_report(rep, counts, prefix="lmd_willow_iqm_refetch")
 
@@ -163,6 +173,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--qpu", default=m.QPU)
+    p.add_argument("--prereg", default="v3", choices=sorted(m.PROTOCOLS),
+                   help="frozen protocol to run under (default v3, K_MAX=16). "
+                        "v2 (K_MAX=12) stays runnable for reproduction.")
     p.add_argument("--i-accept-credit-spend", action="store_true",
                    dest="i_accept_credit_spend")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -176,6 +189,7 @@ def main():
     f = sub.add_parser("fetch"); f.add_argument("--jobs", required=True)
     f.set_defaults(func=cmd_fetch)
     a = p.parse_args()
+    m.set_protocol(a.prereg)
     a.func(a)
 
 

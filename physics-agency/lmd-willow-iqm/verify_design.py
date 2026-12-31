@@ -18,6 +18,10 @@ import numpy as np
 
 import lmd_willow_iqm as m
 
+# Honour a protocol chosen by the caller: `python3 verify_design.py v2`
+if len(sys.argv) > 1 and sys.argv[1] in m.PROTOCOLS:
+    m.set_protocol(sys.argv[1])
+
 FAIL = []
 
 
@@ -87,12 +91,14 @@ print("\n=== 4. ideal vacuum arm is clean ===")
 vac = aer_counts(m.build_qiskit_circuit(m.CircuitSpec("vacuum", 4, m.K_MAX)))
 check("vacuum k=12 gives {'00000': shots}", vac == {"0" * m.N_CHAIN: m.SHOTS}, str(vac))
 
-print("\n=== 5. manifest ===")
+print(f"\n=== 5. manifest (protocol {m.ACTIVE_PROTOCOL}, K_MAX={m.K_MAX}) ===")
 specs = m.build_circuit_specs()
-check("exactly 185 circuits", len(specs) == 185, f"{len(specs)}")
-check("arm counts 60/60/60/5",
+exp_n = m.PROTOCOLS[m.ACTIVE_PROTOCOL]["n_circuits"]
+check(f"exactly {exp_n} circuits", len(specs) == exp_n, f"{len(specs)}")
+K = m.K_MAX
+check(f"arm counts {5*K}/{5*K}/{5*K}/5",
       [sum(s.arm == a for s in specs) for a in ("signal", "vacuum", "calib", "spam")]
-      == [60, 60, 60, 5])
+      == [5 * K, 5 * K, 5 * K, 5])
 
 print("\n=== 6. noiseless dress rehearsal through the real analysis path ===")
 counts = {}

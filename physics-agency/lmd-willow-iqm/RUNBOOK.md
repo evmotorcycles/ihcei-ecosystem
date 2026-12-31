@@ -1,23 +1,33 @@
 # RUNBOOK — running the LMD Willow-IQM test on your own machine
 
-This package is **reconstruction v2**. The v1 engine and its pre-registration were
-lost with the container that produced run #1 and were never pushed; v1's text
-cannot be recovered from its hash. Read `PRE_LAB_WILLOW_IQM_v2.md` §0 before you
-run anything — it records exactly what is inherited and what is rebuilt.
+**Active protocol: v3** (`K_MAX=16`, 245 circuits), frozen at
+`398d2b405130efbb9707fa913841e99979241af77dba1813a19d9480289b001b`.
+
+Three pre-registrations exist and **none is ever edited**:
+
+| version | SHA-256 | status |
+|---|---|---|
+| v1 | `295eb8c3…` | text **lost**; citation for run #1 only; not runnable |
+| v2 | `b29799f4…` | frozen, **still runnable**: `--prereg v2` (K_MAX=12, 185 circuits) |
+| v3 | `398d2b40…` | frozen, **default** (K_MAX=16, 245 circuits) |
+
+A later protocol never rewrites an earlier run's provenance. Read
+`PRE_LAB_WILLOW_IQM_v3.md` §0 and §3 before running; v2 §0 records why v1's text
+is unrecoverable and which parts of the engine are reconstruction.
 
 ## Why you run this, not the cloud session
 
 Claude Code on the web cannot hold a raw API token. Secrets there live on the
 egress proxy, which injects them into outbound requests — the same substitution
-architecture that produced the `401 Missing or invalid authentication credentials`
-on the earlier attempts. On your machine a plain environment variable works, which
-is what `iqm-client` expects.
+architecture that produced `401 Missing or invalid authentication credentials`.
+On your machine a plain environment variable works, which is what `iqm-client`
+expects.
 
 ```bash
-export IQM_TOKEN='<fresh Resonance token>'      # generating a new one invalidates old ones
+export IQM_TOKEN='<fresh Resonance token>'   # a new token invalidates the old ones
 ```
 
-Never commit it, never echo it. Nothing in this package writes it anywhere.
+Never commit it, never echo it. Nothing here writes it anywhere.
 
 ## Install
 
@@ -26,20 +36,28 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install numpy scipy qiskit qiskit-aer qiskit-iqm
 ```
 
-## Step 0 — verify the design. 0 credits, no network.
+## Step 0 — verify. 0 credits, no network.
 
 ```bash
-python3 run_lmd_willow.py verify
+python3 run_lmd_willow.py verify                 # v3 (default)
+python3 run_lmd_willow.py --prereg v2 verify     # reproduce v2
 ```
 
-Must end `ALL CHECKS PASSED`. This proves, locally: the XY bond equals
-`exp(-iφ(XX+YY)/2)` to 1e-16; the Qiskit `XXPlusYYGate` convention matches an
-independent exact simulator **exactly** (dev 0.00e+00); all four v1 reference
-values reproduce; the manifest is exactly 185 circuits; and the full analysis path
-returns `CONFIRM_CONTRACTION` at slope −0.4973 on noiseless data.
+Must end `ALL CHECKS PASSED`. The pre-registration hash is checked on every
+invocation and aborts on any edit — tested against a single appended blank line.
+Every paid command re-runs this first, under the same protocol, and refuses to
+spend if it fails.
 
-Every paid command re-runs this first and refuses to spend if it fails. The
-pre-registration hash is checked on every invocation and aborts on any edit.
+What it proves locally: the XY bond equals `exp(-iφ(XX+YY)/2)` to 1.11e-16; the
+Qiskit `XXPlusYYGate` convention matches an independent exact simulator to
+**0.00e+00**; all four v1 reference values reproduce; the manifest is exactly 245
+(v3) or 185 (v2); and the full analysis path returns `CONFIRM_CONTRACTION` on
+noiseless data.
+
+| protocol | K_MAX | circuits | n_valid | slope | R² |
+|---|---|---|---|---|---|
+| v2 | 12 | 185 | 4 | −0.4973 | 0.999925 |
+| **v3** | **16** | **245** | **5** | **−0.4954** | 0.999947 |
 
 ## Step 1 — connect. 0 credits, read-only.
 
@@ -55,81 +73,81 @@ python3 run_lmd_willow.py metrics
 
 **Check the line `QB4 correctly excluded ✓`.** `architecture.qubits` lists all 20
 names including the offline QB4 while the backend exposes 19, so
-`enumerate(arch.qubits)` shifts QB5 upward by one. That off-by-one is what put run
-#1 on degraded qubits. The engine reads `backend._qb_to_idx` and raises rather than
+`enumerate(arch.qubits)` shifts QB5 upward by one. That off-by-one put run #1 on
+degraded qubits. The engine reads `backend._qb_to_idx` and raises rather than
 guessing.
 
-## Step 3 — G0 chain-health probe. ≤6 circuits.
+## Step 3 — G0. The execution gate. ≤6 circuits.
 
 ```bash
 python3 run_lmd_willow.py g0 --i-accept-credit-spend
 ```
 
-Probes the top-2 ranked chains with 3 vacuum circuits each. **Pass iff measured
-W0(k=3) ≥ 0.70.** The ranking heuristic is optimistic — it predicted 0.615 for the
-chain that empirically gave 0.034 — so the probe, not the score, is the gate.
+**No sweep is submitted without a G0 pass.** Probes the top-2 ranked chains with 3
+vacuum circuits each; pass iff measured **W0(k=3) ≥ 0.70**. The ranking heuristic
+is optimistic — it predicted 0.615 for the chain that empirically gave 0.034 — so
+the probe, not the score, decides. Failure ⇒ `HOLD_G0`, exit code 2, sweep not
+submitted.
 
-If nothing passes: **`HOLD_G0`, exit code 2, and the sweep is not submitted.**
-That is the correct outcome, not a failure to work around. Candidates carried over
-from the earlier session: `[7,12,13,14,18]` and `[7,8,9,14,18]`. The run #1 chain
+Candidates carried over: `[7,12,13,14,18]` and `[7,8,9,14,18]`. The run #1 chain
 `[0,1,3,4,5]` ranked #8/213 and empirically failed.
 
-## Step 4 — the sweep. 185 circuits × 1000 shots.
+**Choose on headroom, not just the pass.** v3's deepest circuit is 256 CZ. A chain
+sitting exactly at W0(k=3)=0.70 implies only ~14.9% survival there (vs 24.0% under
+v2). Treat **W0(k=3) ≥ 0.88** as the level at which K_MAX=16 is comfortable rather
+than marginal — see `PRE_LAB_WILLOW_IQM_v3.md` §4. The gate stays at 0.70; moving a
+frozen threshold to suit a new parameter would be gate-shopping.
+
+## Step 4 — the sweep. 245 circuits × 1000 shots.
 
 ```bash
 python3 run_lmd_willow.py sweep --chain 7,12,13,14,18 --i-accept-credit-spend
 ```
 
-Submits as 100 + 85 (Resonance caps a job at 100). Writes `last_job_garnet.json`
-keyed on the manifest SHA-256; an identical manifest refuses to resubmit, so you
-cannot pay twice by accident. Raw counts and the report are written with their own
+Submits as 100+100+45 (Resonance caps a job at 100). **+32% credits over v2.**
+Writes `last_job_garnet.json` keyed on the manifest SHA-256; v2 and v3 manifests
+hash differently, so the guard cannot confuse the two runs and an identical
+manifest refuses to resubmit. Raw counts and the report are written with their own
 SHA-256.
 
-## Recovering run #1 instead — no new circuits
+## Recovering run #1 — no new circuits, no credits
 
-Run #1's raw counts were lost locally but **IQM still holds them server-side**:
+Run #1's raw counts were lost locally but **IQM still holds them**:
 
 ```bash
-python3 run_lmd_willow.py fetch \
+python3 run_lmd_willow.py --prereg v2 fetch \
   --jobs 01a2cdc0-7d0b-7267-92ba-74c678879678,01a2cdc0-9163-720a-9982-86425a2b231f
 ```
 
-This costs nothing and restores the lost evidence. Worth doing before anything
-else. Note the analysis will be applied under v2's reconstructed manifest ordering
-— if v1 ordered its 185 circuits differently, the per-circuit attribution will be
-wrong even though the shot data is genuine. Sanity-check against the recorded run
-#1 figures (`n_valid=0`, `G6 r=0.8025`, `w1_surv≈0.106–0.156`, vacuum W0 collapsing
-`1.000 → 0.453 → 0.112 → 0.034`) before trusting the re-analysis.
+Use `--prereg v2`: run #1 was a 185-circuit run. Even so, if v1 ordered its
+circuits differently from v2's reconstructed manifest the per-circuit attribution
+will be wrong while the shot data stays genuine. Sanity-check against the recorded
+run #1 figures (`n_valid=0`, `G6 r=0.8025`, `w1_surv≈0.106–0.156`, vacuum W0
+collapsing `1.000 → 0.453 → 0.112 → 0.034`) before trusting the re-analysis.
 
-## What to expect, stated in advance
+## What to expect under v3
 
-`PRE_LAB_WILLOW_IQM_v2.md` §5 pre-registers a power analysis you should read before
-spending:
+θ=0.22 was the point v3 exists to recover. Under v2 its ideal peak was 0.3038
+against a 0.30 threshold — **+0.3σ**, censored even on noiseless data. At k=16 it
+reaches **0.4421, +9.8σ**, and the noiseless rehearsal now resolves it at
+k\*=12.043. All five first-crossings are unchanged by the longer window (verified
+to 0.00e+00), so v3 changes what is *observable*, not what is *predicted*.
 
-| θ | ideal peak P₂ | margin over 0.30 | margin in σ at 1000 shots |
-|---|---|---|---|
-| **0.2200** | **0.3038** | **+0.0038** | **+0.3σ** |
-| 0.2766–0.5500 | 0.428–0.440 | +0.128 to +0.140 | +8.8σ to +9.6σ |
-
-**θ=0.22 cannot produce a reliable arrival even on perfect hardware** — it is
-censored in the noiseless dress rehearsal. The cause is not decoherence: K_MAX=12
-stops 5 steps short of that θ's arrival peak at k=17. So the realistic ceiling is
-**n_valid = 4, exactly G4's minimum, with zero tolerance for one more loss.**
-
-K_MAX is held at 12 anyway, on purpose: run #1's only identified defect was the
-chain, so run #2 should change that one variable. Raising K_MAX to 16 (which would
-lift θ=0.22 to ≈+9.8σ) belongs in a pre-registered v3, justified by what G0 shows
-about depth tolerance — not slipped into this run.
+**G4 still requires n_valid ≥ 4, not 5.** If θ=0.22 depth-censors on hardware —
+the live risk above — the run falls back to the n=4 fork test exactly as under v2,
+and that is a valid result. Raising G4 to 5 would turn v3's upside into a new
+single point of failure, and the pre-registration explicitly rejects it.
 
 ## Reading the verdict
 
 - `CONFIRM_CONTRACTION` / `FIXED_CONTAINER` — only with all gates passing.
   `FIXED_CONTAINER` additionally requires G5 **and** G6, so a noise-flattened slope
   can never be reported as a fixed container.
-- `HOLD_NOISE` — signal never cleared the vacuum floor. This is what run #1
-  returned, and it was the gates working correctly: noise produced false arrivals
-  at k*≈2.4–2.9 against an ideal 5–12, and G5 rejected them.
+- `HOLD_NOISE` — signal never cleared the vacuum floor. Run #1 returned this, and
+  it was the gates working: noise produced false arrivals at k\*≈2.4–2.9 against an
+  ideal 5–12, and G5 rejected them.
 - `HOLD_CENSORED` — fewer than 4 uncensored arrivals.
+- `HOLD_G0` — no chain passed the health probe; sweep not submitted.
 
-A HOLD is a successful run of the protocol, not a failed experiment. Nothing here
-promotes a hardware number to a physics claim unless every frozen gate passes.
+A HOLD is a successful execution of the protocol, not a failed experiment. No
+hardware number becomes a physics claim unless every frozen gate passes.

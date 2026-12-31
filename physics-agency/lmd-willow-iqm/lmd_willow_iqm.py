@@ -40,8 +40,44 @@ import numpy as np
 
 # ----------------------------------------------------------------- FROZEN SPEC
 THETAS = np.geomspace(0.22, 0.55, 5)
-K_MAX = 12
+
+# ---- protocol registry -------------------------------------------------------
+# Each pre-registration is frozen under its own SHA-256 and stays independently
+# runnable. v3 does NOT supersede v2's data: v2 remains the citation for any run
+# executed under it, and `set_protocol("v2")` reproduces that run exactly.
+#
+#   v1  295eb8c3...  text LOST, citation only for run #1 (not runnable)
+#   v2  b29799f4...  K_MAX=12, 185 circuits
+#   v3  (see below)  K_MAX=16, 245 circuits -- resolves theta=0.22
+PROTOCOLS = {
+    "v2": {"k_max": 12, "n_circuits": 185,
+           "prereg": "PRE_LAB_WILLOW_IQM_v2.md",
+           "sha": "b29799f42ac868e4a5536805fd5b4ffea5653cfe15d92de75f35f2d3302a8498"},
+    "v3": {"k_max": 16, "n_circuits": 245,
+           "prereg": "PRE_LAB_WILLOW_IQM_v3.md",
+           "sha": "398d2b405130efbb9707fa913841e99979241af77dba1813a19d9480289b001b"},
+}
+ACTIVE_PROTOCOL = "v3"
+
+K_MAX = PROTOCOLS[ACTIVE_PROTOCOL]["k_max"]
 K_VALUES = list(range(1, K_MAX + 1))
+
+
+def set_protocol(version):
+    """Select a frozen protocol. Mutates the module-level frozen constants.
+
+    This is the ONLY sanctioned way K_MAX changes. Every protocol is pinned to a
+    pre-registration hash that run_lmd_willow.py verifies before any paid action,
+    so switching protocols cannot silently alter a run's provenance.
+    """
+    global ACTIVE_PROTOCOL, K_MAX, K_VALUES
+    if version not in PROTOCOLS:
+        raise ValueError(f"unknown protocol {version!r}; have {sorted(PROTOCOLS)}")
+    ACTIVE_PROTOCOL = version
+    K_MAX = PROTOCOLS[version]["k_max"]
+    K_VALUES = list(range(1, K_MAX + 1))
+    return PROTOCOLS[version]
+
 P_TH = 0.30                 # postselected weight-1 arrival threshold
 SHOTS = 1000
 N_CHAIN = 5
