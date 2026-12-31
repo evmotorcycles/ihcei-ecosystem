@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+last_job_garnet.json
+g0_probe.json
+lmd_willow_iqm_raw.json
+lmd_willow_iqm_report.json
+lmd_willow_iqm_refetch_*.json
+.venv/
