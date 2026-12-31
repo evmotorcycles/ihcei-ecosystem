@@ -24,11 +24,45 @@ architecture that produced `401 Missing or invalid authentication credentials`.
 On your machine a plain environment variable works, which is what `iqm-client`
 expects.
 
-```bash
-export IQM_TOKEN='<fresh Resonance token>'   # a new token invalidates the old ones
+### Getting the token in, without it touching chat, history or the repo
+
+The runner asks for the token itself, at the moment access is first needed, with
+hidden input. You do not have to export anything:
+
+```
+$ python3 run_lmd_willow.py connect
+[prereg] v2 PRE_LAB_WILLOW_IQM_v2.md verified (b29799f42ac868e4…)  K_MAX=12  manifest=185
+IQM Resonance token for the connection check (hidden):
+[auth] token accepted (hidden input; not stored, not logged)
+[connect] CONNECTED  name=garnet  num_qubits=19  (0 credits)
 ```
 
-Never commit it, never echo it. Nothing here writes it anywhere.
+`getpass` keeps it off the screen and out of shell history. It lives in the
+process environment only — never a command line, a log, a report or the repo.
+
+Three sources are tried in order:
+
+1. **`IQM_TOKEN` already exported** — used as-is.
+2. **`.iqm_token` beside the runner** — must be `chmod 600`; the runner *refuses*
+   a group- or world-readable file. It is in `.gitignore`.
+3. **Hidden `getpass` prompt** — the default when stdin is a terminal.
+
+On a non-interactive stdin the runner cannot show the prompt, so it stops and
+prints these instead of failing later with an opaque 401:
+
+```bash
+read -rs IQM_TOKEN && export IQM_TOKEN          # hidden, no shell history
+# or
+install -m 600 /dev/null .iqm_token && read -rs T && printf %s "$T" > .iqm_token && unset T
+```
+
+**On a 401** the runner says so plainly and prompts once for a fresh token — a new
+Resonance token invalidates older ones, so a stale value fails every time and
+retrying it is pointless. It never loops on a stale credential.
+
+There is no proxy substitution on your machine, so a plain environment variable
+is the right mechanism here; the `IQM_TOKEN_RAW` proxy-swap that caused the
+original 401 does not apply.
 
 ## Install
 
@@ -67,6 +101,22 @@ separation, so the burden of proof sits on the upgrade, not on staying put.
 
 ```bash
 python3 run_lmd_willow.py connect
+```
+
+Prompts for the token if needed, then does the read-only check. **Every command
+that touches the network runs this check first and aborts if it fails**, so no
+credit-spending path can start on a bad credential.
+
+### Flags work in either position
+
+`--prereg`, `--qpu` and `--i-accept-credit-spend` are accepted **before or after**
+the subcommand, and **`submit` is an alias for `sweep`**. All of these are valid:
+
+```bash
+python3 run_lmd_willow.py g0 --i-accept-credit-spend
+python3 run_lmd_willow.py --i-accept-credit-spend g0
+python3 run_lmd_willow.py submit --prereg v3 --chain 7,12,13,14,18 --i-accept-credit-spend
+python3 run_lmd_willow.py --prereg v3 sweep --chain 7,12,13,14,18 --i-accept-credit-spend
 ```
 
 ## Step 2 — metrics and chain ranking. 0 credits, read-only.
@@ -109,7 +159,14 @@ among chains that PASSED G0:
 ```
 
 The logic: if a chain cannot hold v2's *own* full depth at 50%, v3's longer tails
-will censor, and paying +32% buys nothing. `decide_protocol()` applies this and
+will censor, and paying +32% buys nothing.
+
+**W0(k=12) is a vacuum proxy, not a gate.** It measures noise accumulation from
+`|00000⟩`, and it selects the protocol only. The actual gate on the signal is
+**G5** (`max(signal − vacuum) ≥ 0.08` and `w1_surv ≥ 0.50`), computed from the
+signal arm's weight-1 postselection in `evaluate_gates`, which never sees
+`w0_k12`. So a v3 run can still censor θ=0.22 if signal survival fails — the
+indicator decides what you pay for, G5 decides what counts. `decide_protocol()` applies this and
 prints the verdict plus the exact next command, so the decision is recorded in
 `g0_probe.json` rather than made by judgement at the keyboard. It also reports the
 implied survival at v3's 256 CZ (`W0(k=12)^(256/192)`) for context.

@@ -6,3 +6,4 @@ lmd_willow_iqm_raw.json
 lmd_willow_iqm_report.json
 lmd_willow_iqm_refetch_*.json
 .venv/
+.iqm_token

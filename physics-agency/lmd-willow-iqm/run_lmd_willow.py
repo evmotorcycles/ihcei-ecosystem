@@ -6,11 +6,16 @@ Credits are only ever spent by an explicit flag. The default run is free.
     python3 run_lmd_willow.py verify                 # 0 credits, no network
     python3 run_lmd_willow.py connect                # 0 credits, read-only
     python3 run_lmd_willow.py metrics                # 0 credits, read-only
-    python3 run_lmd_willow.py g0                     # <=6 circuits
+    python3 run_lmd_willow.py g0 --i-accept-credit-spend     # <=8 circuits
     python3 run_lmd_willow.py sweep --chain 7,12,13,14,18 --i-accept-credit-spend
-    python3 run_lmd_willow.py fetch --jobs ID1,ID2   # re-fetch a past run
+    python3 run_lmd_willow.py fetch --jobs ID1,ID2           # re-fetch a past run
 
-Requires IQM_TOKEN in the environment. It is never printed or written anywhere.
+`submit` is accepted as an alias for `sweep`, and --prereg / --qpu /
+--i-accept-credit-spend may be given before OR after the subcommand.
+
+IQM access: if IQM_TOKEN is unset, the runner prompts for it with getpass at the
+moment access is first needed -- hidden input, never echoed, never written to
+shell history, a log, a report or the repo.
 """
 from __future__ import annotations
 
@@ -21,6 +26,113 @@ import subprocess
 import sys
 
 import lmd_willow_iqm as m
+
+TOKEN_FILE = ".iqm_token"
+
+
+# ----------------------------------------------------------- token acquisition
+def _load_token_file(workdir="."):
+    """Read .iqm_token if present. Refuses a world/group-readable file."""
+    path = os.path.join(workdir, TOKEN_FILE)
+    if not os.path.exists(path):
+        return None
+    mode = os.stat(path).st_mode & 0o077
+    if mode:
+        sys.exit(f"ABORT: {TOKEN_FILE} is group/world readable. "
+                 f"Run: chmod 600 {TOKEN_FILE}")
+    tok = open(path).read().strip()
+    return tok or None
+
+
+def ensure_token(workdir=".", reason="IQM access"):
+    """Make IQM_TOKEN available for this process only. Never echoes the value.
+
+    Order of preference, matching the secure raw-secret prompt this protocol used
+    before: an already-exported environment variable, then a chmod-600 token file,
+    then a hidden interactive prompt. On a non-interactive stdin it refuses and
+    explains, rather than failing later with an opaque 401.
+
+    There is no proxy substitution on this machine, so a plain environment
+    variable is the correct mechanism -- the IQM_TOKEN_RAW proxy-swap that caused
+    the original 401 does not apply here.
+    """
+    if os.environ.get("IQM_TOKEN"):
+        return "environment"
+
+    tok = _load_token_file(workdir)
+    if tok:
+        os.environ["IQM_TOKEN"] = tok
+        print(f"[auth] token loaded from {TOKEN_FILE} (chmod 600)")
+        return "file"
+
+    if sys.stdin.isatty():
+        import getpass
+        tok = getpass.getpass(f"IQM Resonance token for {reason} (hidden): ").strip()
+        if not tok:
+            sys.exit("ABORT: empty token.")
+        os.environ["IQM_TOKEN"] = tok
+        print("[auth] token accepted (hidden input; not stored, not logged)")
+        return "prompt"
+
+    sys.exit(
+        "ABORT: IQM_TOKEN is not set and stdin is not interactive, so the hidden\n"
+        "prompt cannot be shown. Do one of these in your own terminal, then re-run:\n"
+        "\n"
+        "  1) export it for this shell (keeps it out of the repo):\n"
+        "       read -rs IQM_TOKEN && export IQM_TOKEN\n"
+        "     (read -rs hides the input and keeps it out of shell history)\n"
+        "\n"
+        f"  2) or write a private token file next to the runner:\n"
+        f"       install -m 600 /dev/null {TOKEN_FILE} && read -rs T && "
+        f"printf %s \"$T\" > {TOKEN_FILE} && unset T\n"
+        f"     ({TOKEN_FILE} is already in .gitignore and must stay chmod 600)\n"
+        "\n"
+        "  3) or run this same command from an interactive terminal and type it\n"
+        "     at the hidden getpass prompt.\n"
+    )
+
+
+def _is_auth_error(exc):
+    text = f"{type(exc).__name__}: {exc}".lower()
+    return any(t in text for t in ("401", "unauthorized", "authentication",
+                                   "invalid token", "credentials"))
+
+
+def connect_checked(qpu, workdir=".", reason="IQM access"):
+    """Acquire a token if needed, then do the 0-credit read-only connection check.
+
+    One retry only, and only on a credential error: a Resonance token is
+    invalidated when a new one is generated, so a stale value fails every time
+    and retrying it is pointless. Any other failure aborts immediately.
+    """
+    ensure_token(workdir, reason)
+    try:
+        be = m.get_backend(qpu)
+        print(f"[connect] CONNECTED  name={be.name}  num_qubits={be.num_qubits}  "
+              f"(0 credits)")
+        return be
+    except Exception as exc:
+        if not _is_auth_error(exc):
+            sys.exit(f"ABORT: could not reach the backend — {type(exc).__name__}: {exc}")
+        print(f"[auth] credential rejected by IQM ({type(exc).__name__}). A new "
+              f"Resonance token invalidates older ones, so a stale value will "
+              f"never succeed.")
+        if not sys.stdin.isatty():
+            sys.exit("ABORT: cannot prompt for a fresh token (stdin not interactive).")
+        import getpass
+        tok = getpass.getpass("Fresh IQM Resonance token (hidden): ").strip()
+        if not tok:
+            sys.exit("ABORT: empty token.")
+        os.environ["IQM_TOKEN"] = tok
+        try:
+            be = m.get_backend(qpu)
+        except Exception as exc2:
+            sys.exit(f"ABORT: still rejected after a fresh token — "
+                     f"{type(exc2).__name__}: {exc2}")
+        print(f"[connect] CONNECTED  name={be.name}  num_qubits={be.num_qubits}  "
+              f"(0 credits)")
+        return be
+
 
 def assert_prereg(workdir="."):
     """Abort on any pre-registration mismatch. No exceptions, no override flag."""
@@ -61,8 +173,7 @@ def cmd_verify(a):
 
 def cmd_connect(a):
     assert_prereg()
-    be = m.get_backend(a.qpu)
-    print(f"[connect] CONNECTED  name={be.name}  num_qubits={be.num_qubits}")
+    be = connect_checked(a.qpu, reason="the connection check")
     print("[connect] 0 credits spent.")
     return be
 
@@ -137,7 +248,7 @@ def cmd_sweep(a):
     if not a.i_accept_credit_spend:
         sys.exit("[credit] refusing without --i-accept-credit-spend")
 
-    be = m.get_backend(a.qpu)
+    be = connect_checked(a.qpu, reason="the sweep")
     from qiskit import transpile
     circuits = [transpile(m.build_qiskit_circuit(s), be, initial_layout=chain)
                 for s in specs]
@@ -166,7 +277,7 @@ def cmd_sweep(a):
 def cmd_fetch(a):
     """Re-fetch a completed run by job id — recovers lost raw counts."""
     assert_prereg()
-    be = m.get_backend(a.qpu)
+    be = connect_checked(a.qpu, reason="the free re-fetch")
     specs = m.build_circuit_specs()
     counts, i = {}, 0
     for jid in a.jobs.split(","):
@@ -196,27 +307,61 @@ def cmd_fetch(a):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--qpu", default=m.QPU)
-    p.add_argument("--prereg", default="v2", choices=sorted(m.PROTOCOLS),
-                   help="frozen protocol to run under. DEFAULT v2 (K_MAX=12, 185 "
-                        "circuits): n_valid=4 is already a usable fork test. v3 "
-                        "(K_MAX=16, 245 circuits) must be EARNED by the G0 depth "
-                        "probe — see `g0`, which prints the decision.")
-    p.add_argument("--i-accept-credit-spend", action="store_true",
-                   dest="i_accept_credit_spend")
+    # Global flags are attached to BOTH the top-level parser and every
+    # subparser, with default=SUPPRESS on the copies so a value given before the
+    # subcommand is not overwritten by the subparser's default. Without this,
+    # `g0 --i-accept-credit-spend` is rejected outright -- which is exactly the
+    # kind of trap you hit at a terminal with a live token already typed.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--qpu", default=argparse.SUPPRESS)
+    common.add_argument("--prereg", choices=sorted(m.PROTOCOLS),
+                        default=argparse.SUPPRESS,
+                        help="frozen protocol. DEFAULT v2 (K_MAX=12, 185 circuits): "
+                             "n_valid=4 is already a usable fork test. v3 "
+                             "(K_MAX=16, 245 circuits) must be EARNED by the G0 "
+                             "depth probe — `g0` prints the decision.")
+    common.add_argument("--i-accept-credit-spend", action="store_true",
+                        dest="i_accept_credit_spend", default=argparse.SUPPRESS)
+
+    p = argparse.ArgumentParser(
+        prog="run_lmd_willow.py", parents=[common], description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    # NOTE: do NOT use p.set_defaults() for these. parents=[common] shares the
+    # SAME action objects with every subparser, and set_defaults() mutates
+    # action.default in place -- flipping SUPPRESS to "v2" on the subparsers too,
+    # so `--prereg v3 sweep` would silently run v2. Defaults are resolved after
+    # parsing instead, where nothing is shared.
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("verify").set_defaults(func=cmd_verify)
-    sub.add_parser("connect").set_defaults(func=cmd_connect)
-    sub.add_parser("metrics").set_defaults(func=cmd_metrics)
-    g = sub.add_parser("g0"); g.add_argument("--candidates", type=int, default=2)
+
+    sub.add_parser("verify", parents=[common],
+                   help="0 credits, no network").set_defaults(func=cmd_verify)
+    sub.add_parser("connect", parents=[common],
+                   help="0 credits, read-only").set_defaults(func=cmd_connect)
+    sub.add_parser("metrics", parents=[common],
+                   help="0 credits, read-only").set_defaults(func=cmd_metrics)
+
+    g = sub.add_parser("g0", parents=[common],
+                       help="<=8 circuits; health gate + protocol decision")
+    g.add_argument("--candidates", type=int, default=2)
     g.set_defaults(func=cmd_g0)
-    s = sub.add_parser("sweep"); s.add_argument("--chain", required=True)
-    s.set_defaults(func=cmd_sweep)
-    f = sub.add_parser("fetch"); f.add_argument("--jobs", required=True)
+
+    # `submit` is accepted as an alias: it is the word the protocol notes use.
+    sw = sub.add_parser("sweep", parents=[common], aliases=["submit"],
+                        help="the full manifest; spends credits")
+    sw.add_argument("--chain", required=True)
+    sw.set_defaults(func=cmd_sweep)
+
+    f = sub.add_parser("fetch", parents=[common],
+                       help="re-fetch a completed run by job id; 0 credits")
+    f.add_argument("--jobs", required=True)
     f.set_defaults(func=cmd_fetch)
+
     a = p.parse_args()
+    # With default=SUPPRESS everywhere, an absent flag leaves no attribute at
+    # all, so whichever position it was given in is the one that survives.
+    a.prereg = getattr(a, "prereg", None) or "v2"
+    a.qpu = getattr(a, "qpu", None) or m.QPU
+    a.i_accept_credit_spend = getattr(a, "i_accept_credit_spend", False)
     m.set_protocol(a.prereg)
     a.func(a)
 
