@@ -97,9 +97,23 @@ def cmd_g0(a):
     import g0_chain_gate as g
     chain, rec = g.run_gate(be, mets, n_candidates=a.candidates)
     if chain is None:
-        print("\nVERDICT: HOLD_G0 — hardware not ready for this depth. Sweep NOT submitted.")
+        print("\nVERDICT: HOLD_G0 — no chain passed W0(k=3) >= 0.70. "
+              "Sweep NOT submitted, 0 sweep credits spent.")
         sys.exit(2)
-    print(f"\n[g0] PASSED. Pin this chain for the sweep: --chain {','.join(map(str, chain))}")
+
+    dec = rec["protocol_decision"]
+    proto, detail = dec["protocol"], dec.get("detail", {})
+    n_circ = m.PROTOCOLS[proto]["n_circuits"]
+    print(f"\n[g0] PASSED on chain {chain}")
+    print(f"[g0] DECISION RULE -> {proto}  ({dec['reason']})")
+    if "w0_k12" in detail:
+        print(f"[g0]   measured W0(k=3)={detail['w0_k3']:.3f}  "
+              f"W0(k=12)={detail['w0_k12']:.3f}  "
+              f"threshold={detail['threshold']}")
+    print(f"\n[g0] next, after you have read the cost ({n_circ} circuits x "
+          f"{m.SHOTS} shots):")
+    print(f"       python3 run_lmd_willow.py --prereg {proto} sweep "
+          f"--chain {','.join(map(str, chain))} --i-accept-credit-spend")
 
 
 def cmd_sweep(a):
@@ -162,10 +176,22 @@ def cmd_fetch(a):
             i += 1
         print(f"[fetch] {jid.strip()} -> {len(res.results)} circuits")
     rep = m.analyze_counts(counts)
-    rep["job_ids"] = a.jobs.split(",")
+    rep["job_ids"] = [j.strip() for j in a.jobs.split(",")]
     rep["prereg_sha"] = m.PROTOCOLS[m.ACTIVE_PROTOCOL]["sha"]
     rep["protocol"] = m.ACTIVE_PROTOCOL
     rep["note"] = "re-fetched from IQM by job id"
+
+    if set(rep["job_ids"]) == set(m.RUN1_RECORDED["job_ids"]):
+        ok, checks = m.check_run1_attribution(rep, counts)
+        rep["run1_attribution_ok"] = ok
+        rep["run1_attribution_checks"] = [
+            {"name": n, "recorded": e, "rederived": gv, "match": h}
+            for n, e, gv, h in checks]
+        if not ok:
+            rep["verdict"] = "HOLD"
+            rep["reason"] = ("re-fetched shot data is genuine but circuit "
+                             "attribution does not match run #1; per-circuit "
+                             "re-analysis is not trustworthy")
     m.write_signed_report(rep, counts, prefix="lmd_willow_iqm_refetch")
 
 
@@ -173,9 +199,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--qpu", default=m.QPU)
-    p.add_argument("--prereg", default="v3", choices=sorted(m.PROTOCOLS),
-                   help="frozen protocol to run under (default v3, K_MAX=16). "
-                        "v2 (K_MAX=12) stays runnable for reproduction.")
+    p.add_argument("--prereg", default="v2", choices=sorted(m.PROTOCOLS),
+                   help="frozen protocol to run under. DEFAULT v2 (K_MAX=12, 185 "
+                        "circuits): n_valid=4 is already a usable fork test. v3 "
+                        "(K_MAX=16, 245 circuits) must be EARNED by the G0 depth "
+                        "probe — see `g0`, which prints the decision.")
     p.add_argument("--i-accept-credit-spend", action="store_true",
                    dest="i_accept_credit_spend")
     sub = p.add_subparsers(dest="cmd", required=True)

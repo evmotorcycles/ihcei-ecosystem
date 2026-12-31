@@ -57,7 +57,11 @@ PROTOCOLS = {
            "prereg": "PRE_LAB_WILLOW_IQM_v3.md",
            "sha": "398d2b405130efbb9707fa913841e99979241af77dba1813a19d9480289b001b"},
 }
-ACTIVE_PROTOCOL = "v3"
+# DEFAULT IS v2. v3 is an upgrade that must be EARNED by measurement, not assumed:
+# see DEPTH_UPGRADE_W0_K12_MIN and g0_chain_gate.decide_protocol(). n_valid=4 under
+# v2 is already a usable fork test (-0.5 vs 0 is a ~15 sigma separation), so paying
+# +32% for tails that may censor requires evidence that the chain can hold the depth.
+ACTIVE_PROTOCOL = "v2"
 
 K_MAX = PROTOCOLS[ACTIVE_PROTOCOL]["k_max"]
 K_VALUES = list(range(1, K_MAX + 1))
@@ -100,6 +104,74 @@ PRED_SLOPE = -0.4956
 PRED_L1_RATIO = 1.72
 
 GUARD_FILE = "last_job_garnet.json"
+
+# Upgrade rule, checked not predicted: the best G0-passing chain must survive v2's
+# FULL depth (k=12, 192 CZ) with at least this vacuum probability before v3's
+# deeper manifest is worth paying for.
+DEPTH_UPGRADE_W0_K12_MIN = 0.50
+
+# Run #1, as recorded in the handoff. Used to verify that a re-fetch attributes
+# circuits to the right slots -- v1's circuit ORDER was never recorded, so matching
+# shot data can still be mis-assigned by a reconstructed manifest.
+RUN1_RECORDED = {
+    "job_ids": ["01a2cdc0-7d0b-7267-92ba-74c678879678",
+                "01a2cdc0-9163-720a-9982-86425a2b231f"],
+    "chain": [0, 1, 3, 4, 5],
+    "n_valid": 0,
+    "g6_r": 0.8025,
+    "vacuum_w0": {0: 1.000, 1: 0.453, 2: 0.112, 3: 0.034},
+    "w1_surv_range": (0.106, 0.156),
+    "report_sha": "9659c497c13fc095d8f3770b77e586a705a7e79036f174c979e749dc622662fa",
+}
+
+
+def check_run1_attribution(report, counts_by_name, tol_r=0.05, tol_w0=0.05):
+    """Deterministic attribution check for a re-fetched run #1.
+
+    The shot data from IQM is genuine, but v1's circuit ordering was never
+    recorded. If v2's reconstructed manifest orders circuits differently, every
+    count lands in the wrong slot and the re-analysis is silently wrong. This
+    compares the re-derived figures against what run #1 actually reported and
+    refuses to call it a match on a disagreement.
+    """
+    checks, ok = [], True
+
+    g6 = report["gates"]["G6_calib"]["value"]
+    hit = (g6 == g6) and abs(g6 - RUN1_RECORDED["g6_r"]) <= tol_r
+    checks.append(("G6 r", RUN1_RECORDED["g6_r"], g6, hit))
+    ok &= hit
+
+    nv = report["n_valid"]
+    hit = nv == RUN1_RECORDED["n_valid"]
+    checks.append(("n_valid", RUN1_RECORDED["n_valid"], nv, hit))
+    ok &= hit
+
+    # vacuum W0 collapse at the slowest-coupling arm, k = 1..3
+    for k, expect in sorted(RUN1_RECORDED["vacuum_w0"].items()):
+        if k == 0:
+            continue
+        got = float("nan")
+        for ti in range(len(THETAS)):
+            c = counts_by_name.get(f"vacuum_t{ti}_k{k}")
+            if c is not None:
+                got = 1.0 - vacuum_leak(c)
+                break
+        hit = (got == got) and abs(got - expect) <= tol_w0
+        checks.append((f"vacuum W0(k={k})", expect, got, hit))
+        ok &= hit
+
+    print("\n=== run #1 attribution check ===")
+    for name, expect, got, hit in checks:
+        g = "nan" if got != got else f"{got:.4f}"
+        print(f"  [{'OK  ' if hit else 'MISS'}] {name:>16}: recorded {expect} vs re-derived {g}")
+    if ok:
+        print("  ATTRIBUTION CONSISTENT — the reconstructed manifest orders these "
+              "circuits as v1 did.")
+    else:
+        print("  ATTRIBUTION MISMATCH — shot data is genuine but circuit ordering "
+              "differs from v1.\n  Do NOT trust the per-circuit re-analysis; archive "
+              "the raw counts only.")
+    return ok, checks
 
 # --------------------------------------------------------------- EXACT SIMULATOR
 _X = np.array([[0, 1], [1, 0]], dtype=complex)

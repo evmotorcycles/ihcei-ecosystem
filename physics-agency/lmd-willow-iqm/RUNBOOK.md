@@ -1,7 +1,8 @@
 # RUNBOOK — running the LMD Willow-IQM test on your own machine
 
-**Active protocol: v3** (`K_MAX=16`, 245 circuits), frozen at
-`398d2b405130efbb9707fa913841e99979241af77dba1813a19d9480289b001b`.
+**Default protocol: v2** (`K_MAX=12`, 185 circuits). **v3 is an upgrade that must
+be earned by measurement** — the G0 depth probe decides, not a forecast. See
+§ "Step 3" below.
 
 Three pre-registrations exist and **none is ever edited**:
 
@@ -9,7 +10,7 @@ Three pre-registrations exist and **none is ever edited**:
 |---|---|---|
 | v1 | `295eb8c3…` | text **lost**; citation for run #1 only; not runnable |
 | v2 | `b29799f4…` | frozen, **still runnable**: `--prereg v2` (K_MAX=12, 185 circuits) |
-| v3 | `398d2b40…` | frozen, **default** (K_MAX=16, 245 circuits) |
+| v3 | `398d2b40…` | frozen, **earned on demand** (K_MAX=16, 245 circuits) |
 
 A later protocol never rewrites an earlier run's provenance. Read
 `PRE_LAB_WILLOW_IQM_v3.md` §0 and §3 before running; v2 §0 records why v1's text
@@ -39,8 +40,8 @@ pip install numpy scipy qiskit qiskit-aer qiskit-iqm
 ## Step 0 — verify. 0 credits, no network.
 
 ```bash
-python3 run_lmd_willow.py verify                 # v3 (default)
-python3 run_lmd_willow.py --prereg v2 verify     # reproduce v2
+python3 run_lmd_willow.py verify                 # v2 (default)
+python3 run_lmd_willow.py --prereg v3 verify     # v3, if the probe earns it
 ```
 
 Must end `ALL CHECKS PASSED`. The pre-registration hash is checked on every
@@ -56,8 +57,11 @@ noiseless data.
 
 | protocol | K_MAX | circuits | n_valid | slope | R² |
 |---|---|---|---|---|---|
-| v2 | 12 | 185 | 4 | −0.4973 | 0.999925 |
-| **v3** | **16** | **245** | **5** | **−0.4954** | 0.999947 |
+| **v2 (default)** | **12** | **185** | **4** | **−0.4973** | 0.999925 |
+| v3 (earned) | 16 | 245 | 5 | −0.4954 | 0.999947 |
+
+n_valid=4 under v2 is already a usable fork test: −0.5 against 0 is an enormous
+separation, so the burden of proof sits on the upgrade, not on staying put.
 
 ## Step 1 — connect. 0 credits, read-only.
 
@@ -77,34 +81,52 @@ names including the offline QB4 while the backend exposes 19, so
 degraded qubits. The engine reads `backend._qb_to_idx` and raises rather than
 guessing.
 
-## Step 3 — G0. The execution gate. ≤6 circuits.
+## Step 3 — G0. The execution gate *and* the protocol decision. ≤8 circuits.
 
 ```bash
 python3 run_lmd_willow.py g0 --i-accept-credit-spend
 ```
 
-**No sweep is submitted without a G0 pass.** Probes the top-2 ranked chains with 3
-vacuum circuits each; pass iff measured **W0(k=3) ≥ 0.70**. The ranking heuristic
-is optimistic — it predicted 0.615 for the chain that empirically gave 0.034 — so
-the probe, not the score, decides. Failure ⇒ `HOLD_G0`, exit code 2, sweep not
-submitted.
+**No sweep is submitted without a G0 pass.** Probes the top-2 ranked chains with
+4 vacuum circuits each at **k = 1, 3, 6, 12**, reading two different things from
+the same 8 circuits:
+
+- **W0(k=3) ≥ 0.70 — the health gate.** Pass/fail for G0. Unchanged, and not
+  moved to suit anything.
+- **W0(k=12) — the depth indicator.** k=12 is v2's *full* depth, 192 CZ. This is
+  not a gate; it feeds the upgrade rule below.
+
+The ranking heuristic is optimistic — it predicted 0.615 for the chain that
+empirically gave 0.034 — so the probe, not the score, decides. Failure ⇒
+`HOLD_G0`, exit code 2, sweep not submitted.
+
+### The upgrade rule, applied automatically
+
+```
+among chains that PASSED G0:
+    best measured W0(k=12) ≥ 0.50  →  v3  (K_MAX=16, 245 circuits)
+    otherwise                      →  v2  (K_MAX=12, 185 circuits)
+```
+
+The logic: if a chain cannot hold v2's *own* full depth at 50%, v3's longer tails
+will censor, and paying +32% buys nothing. `decide_protocol()` applies this and
+prints the verdict plus the exact next command, so the decision is recorded in
+`g0_probe.json` rather than made by judgement at the keyboard. It also reports the
+implied survival at v3's 256 CZ (`W0(k=12)^(256/192)`) for context.
 
 Candidates carried over: `[7,12,13,14,18]` and `[7,8,9,14,18]`. The run #1 chain
 `[0,1,3,4,5]` ranked #8/213 and empirically failed.
 
-**Choose on headroom, not just the pass.** v3's deepest circuit is 256 CZ. A chain
-sitting exactly at W0(k=3)=0.70 implies only ~14.9% survival there (vs 24.0% under
-v2). Treat **W0(k=3) ≥ 0.88** as the level at which K_MAX=16 is comfortable rather
-than marginal — see `PRE_LAB_WILLOW_IQM_v3.md` §4. The gate stays at 0.70; moving a
-frozen threshold to suit a new parameter would be gate-shopping.
-
-## Step 4 — the sweep. 245 circuits × 1000 shots.
+## Step 4 — the sweep. Use the protocol step 3 chose.
 
 ```bash
-python3 run_lmd_willow.py sweep --chain 7,12,13,14,18 --i-accept-credit-spend
+# whichever of these `g0` printed:
+python3 run_lmd_willow.py --prereg v2 sweep --chain <chain> --i-accept-credit-spend
+python3 run_lmd_willow.py --prereg v3 sweep --chain <chain> --i-accept-credit-spend
 ```
 
-Submits as 100+100+45 (Resonance caps a job at 100). **+32% credits over v2.**
+v2 submits 185 circuits as 100+85; v3 submits 245 as 100+100+45 (Resonance caps a
+job at 100), costing **+32%**.
 Writes `last_job_garnet.json` keyed on the manifest SHA-256; v2 and v3 manifests
 hash differently, so the guard cannot confuse the two runs and an identical
 manifest refuses to resubmit. Raw counts and the report are written with their own
@@ -119,11 +141,10 @@ python3 run_lmd_willow.py --prereg v2 fetch \
   --jobs 01a2cdc0-7d0b-7267-92ba-74c678879678,01a2cdc0-9163-720a-9982-86425a2b231f
 ```
 
-Use `--prereg v2`: run #1 was a 185-circuit run. Even so, if v1 ordered its
-circuits differently from v2's reconstructed manifest the per-circuit attribution
-will be wrong while the shot data stays genuine. Sanity-check against the recorded
-run #1 figures (`n_valid=0`, `G6 r=0.8025`, `w1_surv≈0.106–0.156`, vacuum W0
-collapsing `1.000 → 0.453 → 0.112 → 0.034`) before trusting the re-analysis.
+Use `--prereg v2`: run #1 was a 185-circuit run. `fetch` now runs the attribution
+check automatically against run #1's recorded figures and forces `HOLD` on a
+mismatch, so a mis-ordered manifest cannot produce a confident wrong answer. Full
+detail and a place to record the result: **`RECOVERY.md`**.
 
 ## What to expect under v3
 
