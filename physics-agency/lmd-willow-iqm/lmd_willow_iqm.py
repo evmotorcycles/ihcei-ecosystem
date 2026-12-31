@@ -105,6 +105,19 @@ PRED_L1_RATIO = 1.72
 
 GUARD_FILE = "last_job_garnet.json"
 
+
+def is_no_credit_error(exc):
+    """True for an IQM refusal to run billable work (no credits / quota).
+
+    Observed live: ForbiddenError "Account does not have any credits to run PAYG
+    jobs". This is a commercial stop, not a hardware verdict, and must never be
+    recorded as HOLD_G0 -- that would claim the chains were measured and failed,
+    when in fact nothing was measured at all.
+    """
+    t = f"{type(exc).__name__}: {exc}".lower()
+    return any(k in t for k in ("credit", "payg", "quota", "forbidden",
+                                "payment", "billing"))
+
 # Upgrade rule, measured not predicted. The decisive quantity is the SIGNAL's
 # weight-1 survival at v2's full depth (k=12, 192 CZ), measured directly by one
 # extra probe circuit.
@@ -502,7 +515,20 @@ def fetch_metrics(backend):
     Prefers UNHERALDED readout (ssro.measure.constant.QBX.fidelity).
     """
     qb2idx = qubit_name_to_index(backend)
-    mset = backend.client.get_quality_metric_set()
+    # Live-verified on Garnet: get_quality_metric_set takes the calibration set
+    # id. Fall back to the no-arg form rather than failing if a client version
+    # does not accept it.
+    cal_id = getattr(backend, "_calibration_set_id", None)
+    if cal_id is None:
+        try:
+            cal_id = backend.client.get_dynamic_quantum_architecture().calibration_set_id
+        except Exception:
+            cal_id = None
+    try:
+        mset = (backend.client.get_quality_metric_set(calibration_set_id=cal_id)
+                if cal_id is not None else backend.client.get_quality_metric_set())
+    except TypeError:
+        mset = backend.client.get_quality_metric_set()
     obs = getattr(mset, "observations", None) or mset["observations"]
     out = {"cz": {}, "prx": {}, "readout": {}, "t1": {}, "t2": {}, "raw_n": len(obs),
            "calibration_set_id": str(getattr(mset, "calibration_set_id", "unknown"))}

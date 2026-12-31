@@ -175,15 +175,53 @@ def g0_probe(backend, chain, shots=m.SHOTS, ks=(1, 3, 6, 12), verbose=True,
 
 
 def run_gate(backend, metrics, n_candidates=2, workdir=".", verbose=True,
-             probe_signal=True):
+             probe_signal=True, force_probe=False):
     """Rank, then probe the top candidates. Returns (chain or None, record)."""
     ranked = rank_chains(backend, metrics, verbose=verbose)
     record = {"calibration_set_id": metrics.get("calibration_set_id"),
               "ranked_top": ranked[:10], "probes": []}
     chosen = None
+
+    # Gate before the gate, and it costs nothing. The ranking heuristic is
+    # OPTIMISTIC -- measured 18x so on the run #1 chain (predicted W0(k=3)=0.615,
+    # observed 0.034). A one-sided inference follows: if even the optimistic
+    # model puts the best chain below the G0 threshold, the real value is below
+    # it too, and submitting the probe would buy a foregone conclusion.
+    best_pred = ranked[0]["pred_w0_k3"] if ranked else 0.0
+    if ranked and best_pred < G0_W0_K3_MIN and not force_probe:
+        record["probe_status"] = "HOLD_G0_PREDICTED"
+        record["reason"] = (
+            f"best predicted W0(k=3)={best_pred:.3f} < {G0_W0_K3_MIN}, and the "
+            f"heuristic is optimistic, so no chain can pass. Probe not submitted; "
+            f"0 credits spent. Use force_probe=True to measure anyway.")
+        record["protocol_decision"] = {"protocol": None, "reason": record["reason"],
+                                       "detail": {}}
+        with open(f"{workdir}/g0_probe.json", "w") as fh:
+            json.dump(record, fh, indent=2, default=str)
+        if verbose:
+            print(f"[G0] {record['reason']}")
+        return None, record
     for cand in ranked[:n_candidates]:
-        passed, detail = g0_probe(backend, cand["chain"], verbose=verbose,
-                                  probe_signal=probe_signal)
+        try:
+            passed, detail = g0_probe(backend, cand["chain"], verbose=verbose,
+                                      probe_signal=probe_signal)
+        except Exception as exc:
+            if not m.is_no_credit_error(exc):
+                raise
+            record["probe_status"] = "HOLD_NO_CREDITS"
+            record["probe_error"] = f"{type(exc).__name__}: {exc}"
+            record["reason"] = (
+                "IQM refused to run billable work (no credits / quota). NOTHING "
+                "was measured, so this is NOT a HOLD_G0 -- the chains are "
+                "untested, not failed. Add credits and re-run the probe.")
+            record["protocol_decision"] = {"protocol": None,
+                                           "reason": record["reason"], "detail": {}}
+            with open(f"{workdir}/g0_probe.json", "w") as fh:
+                json.dump(record, fh, indent=2, default=str)
+            if verbose:
+                print(f"[G0] HOLD_NO_CREDITS — {record['probe_error']}")
+                print(f"[G0] {record['reason']}")
+            return None, record
         detail["pred_w0_k3"] = cand["pred_w0_k3"]
         record["probes"].append(detail)
         if passed:
