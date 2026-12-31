@@ -93,3 +93,43 @@ and `run_gate()` records `HOLD_NO_CREDITS` with the error text in
 Adding IQM credits. The blocker is no longer technical: the engine, the gates, the
 probe, the decision rule and the token path are all built and tested. The next
 real measurement is the 10-circuit G0 probe, and it needs a funded account.
+
+---
+
+## Precomputed: what the top-5 ranking has to show
+
+The top-5 `pred_w0_k3` values were printed in the live session but not captured,
+so the question "can any chain pass?" is still open. The threshold is computable
+now, from the one live point we do hold.
+
+Calibrating the score model against it — worst CZ 0.9906 → predicted 0.615 over
+48 CZ — implies a lumped readout×prx factor of 0.9677. Inverting:
+
+| uniform CZ fidelity | predicted W0(k=3) | ≥ 0.70? |
+|---|---|---|
+| 0.9906 *(run #1 chain)* | 0.615 | no |
+| 0.9930 | 0.691 | no |
+| **0.99328** | **0.700** | **threshold** |
+| 0.9950 | 0.761 | yes |
+| 0.9970 | 0.838 | yes |
+
+**A chain needs all four edges at CZ ≥ 0.99328.** The run #1 chain's worst edge
+was 0.9906 — short by 27×10⁻⁴, about 1.4× the error budget. That is a *small*
+gap, so it is entirely plausible that better-ranked chains clear it. Nothing
+here forecloses the probe.
+
+### The inference is one-sided, and only one direction is sound
+
+- **best `pred_w0_k3` < 0.70** → certain fail. The model is optimistic (measured
+  18.1×), so reality is worse. `HOLD_G0_PREDICTED` fires, nothing is submitted,
+  and funding the account would buy a foregone conclusion.
+- **best `pred_w0_k3` ≥ 0.70** → **unknown**, and genuinely worth measuring. A
+  chain predicting 0.70 could still measure ≈0.04 if the 18× optimism is
+  universal rather than localised. That is precisely the branch the 10-circuit
+  probe resolves, and it is the only way to resolve it.
+
+Read the number off the free ranking before deciding to fund:
+
+```bash
+python3 run_lmd_willow.py metrics     # 0 credits, read-only; prints top-10 predW0
+```
