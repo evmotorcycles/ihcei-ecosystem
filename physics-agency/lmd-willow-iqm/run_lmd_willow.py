@@ -13,9 +13,10 @@ Credits are only ever spent by an explicit flag. The default run is free.
 `submit` is accepted as an alias for `sweep`, and --prereg / --qpu /
 --i-accept-credit-spend may be given before OR after the subcommand.
 
-IQM access: if IQM_TOKEN is unset, the runner prompts for it with getpass at the
-moment access is first needed -- hidden input, never echoed, never written to
-shell history, a log, a report or the repo.
+IQM access: before ANY network command the runner asks where the token should
+come from (hidden getpass / .iqm_token / exported IQM_TOKEN) and WAITS for your
+answer, then runs the 0-credit connection check. The token is never echoed,
+logged, written to shell history, or committed.
 """
 from __future__ import annotations
 
@@ -44,52 +45,83 @@ def _load_token_file(workdir="."):
     return tok or None
 
 
-def ensure_token(workdir=".", reason="IQM access"):
-    """Make IQM_TOKEN available for this process only. Never echoes the value.
+TOKEN_MENU = """
+IQM token needed. Choose where to put it (I will wait):
+ [1] Paste hidden now via getpass (recommended; not echoed, not stored)
+ [2] You write .iqm_token (chmod 600) yourself, then reply '2'
+ [3] You export IQM_TOKEN in your shell, then reply '3'
+ I never echo, log, or commit the token."""
 
-    Order of preference, matching the secure raw-secret prompt this protocol used
-    before: an already-exported environment variable, then a chmod-600 token file,
-    then a hidden interactive prompt. On a non-interactive stdin it refuses and
-    explains, rather than failing later with an opaque 401.
+NON_INTERACTIVE_HELP = f"""
+stdin is not interactive, so I cannot wait for your choice. Do one of these in
+your own terminal, then re-run the same command:
 
-    There is no proxy substitution on this machine, so a plain environment
-    variable is the correct mechanism -- the IQM_TOKEN_RAW proxy-swap that caused
-    the original 401 does not apply here.
+  [2] write a private token file next to the runner:
+        install -m 600 /dev/null {TOKEN_FILE} && read -rs T && \
+          printf %s "$T" > {TOKEN_FILE} && unset T
+
+  [3] export it for this shell (hidden, no shell history):
+        read -rs IQM_TOKEN && export IQM_TOKEN
+
+  [1] or run from an interactive terminal and choose 1 at the menu.
+
+{TOKEN_FILE} is in .gitignore and must stay chmod 600."""
+
+
+def choose_token_location(workdir=".", reason="IQM access"):
+    """Ask where the token lives, and WAIT. Never assumes, never echoes.
+
+    Called before any network command. The token is placed in this process's
+    environment only -- never a command line, a log, a report, the guard file or
+    the repo.
     """
-    if os.environ.get("IQM_TOKEN"):
-        return "environment"
+    if not sys.stdin.isatty():
+        print(TOKEN_MENU)
+        sys.exit(NON_INTERACTIVE_HELP)
 
-    tok = _load_token_file(workdir)
-    if tok:
-        os.environ["IQM_TOKEN"] = tok
-        print(f"[auth] token loaded from {TOKEN_FILE} (chmod 600)")
-        return "file"
+    for attempt in range(3):
+        print(TOKEN_MENU)
+        if os.environ.get("IQM_TOKEN"):
+            print(" (detected: IQM_TOKEN is already set in this environment "
+                  "— choose 3 to use it)")
+        if os.path.exists(os.path.join(workdir, TOKEN_FILE)):
+            print(f" (detected: {TOKEN_FILE} exists — choose 2 to use it)")
+        try:
+            choice = input(f"Choice for {reason} [1/2/3]: ").strip()
+        except EOFError:
+            sys.exit("ABORT: no choice received.")
 
-    if sys.stdin.isatty():
-        import getpass
-        tok = getpass.getpass(f"IQM Resonance token for {reason} (hidden): ").strip()
-        if not tok:
-            sys.exit("ABORT: empty token.")
-        os.environ["IQM_TOKEN"] = tok
-        print("[auth] token accepted (hidden input; not stored, not logged)")
-        return "prompt"
+        if choice == "1":
+            import getpass
+            tok = getpass.getpass("IQM Resonance token (hidden): ").strip()
+            if not tok:
+                print("  empty token; try again.")
+                continue
+            os.environ["IQM_TOKEN"] = tok
+            print("[auth] token accepted (hidden input; not stored, not logged)")
+            return "prompt"
 
-    sys.exit(
-        "ABORT: IQM_TOKEN is not set and stdin is not interactive, so the hidden\n"
-        "prompt cannot be shown. Do one of these in your own terminal, then re-run:\n"
-        "\n"
-        "  1) export it for this shell (keeps it out of the repo):\n"
-        "       read -rs IQM_TOKEN && export IQM_TOKEN\n"
-        "     (read -rs hides the input and keeps it out of shell history)\n"
-        "\n"
-        f"  2) or write a private token file next to the runner:\n"
-        f"       install -m 600 /dev/null {TOKEN_FILE} && read -rs T && "
-        f"printf %s \"$T\" > {TOKEN_FILE} && unset T\n"
-        f"     ({TOKEN_FILE} is already in .gitignore and must stay chmod 600)\n"
-        "\n"
-        "  3) or run this same command from an interactive terminal and type it\n"
-        "     at the hidden getpass prompt.\n"
-    )
+        if choice == "2":
+            tok = _load_token_file(workdir)   # exits if group/world readable
+            if not tok:
+                print(f"  {TOKEN_FILE} not found or empty. Write it, then "
+                      f"choose 2 again.")
+                continue
+            os.environ["IQM_TOKEN"] = tok
+            print(f"[auth] token loaded from {TOKEN_FILE} (chmod 600)")
+            return "file"
+
+        if choice == "3":
+            if not os.environ.get("IQM_TOKEN"):
+                print("  IQM_TOKEN is not set in this process. Export it in the "
+                      "shell you launch this from, then choose 3 again.")
+                continue
+            print("[auth] using IQM_TOKEN from the environment")
+            return "environment"
+
+        print("  please answer 1, 2 or 3.")
+
+    sys.exit("ABORT: no usable token source after 3 attempts. Nothing was spent.")
 
 
 def _is_auth_error(exc):
@@ -105,7 +137,7 @@ def connect_checked(qpu, workdir=".", reason="IQM access"):
     invalidated when a new one is generated, so a stale value fails every time
     and retrying it is pointless. Any other failure aborts immediately.
     """
-    ensure_token(workdir, reason)
+    choose_token_location(workdir, reason)
     try:
         be = m.get_backend(qpu)
         print(f"[connect] CONNECTED  name={be.name}  num_qubits={be.num_qubits}  "

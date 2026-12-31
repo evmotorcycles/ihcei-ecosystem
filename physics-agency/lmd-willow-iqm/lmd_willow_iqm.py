@@ -105,10 +105,24 @@ PRED_L1_RATIO = 1.72
 
 GUARD_FILE = "last_job_garnet.json"
 
-# Upgrade rule, checked not predicted: the best G0-passing chain must survive v2's
-# FULL depth (k=12, 192 CZ) with at least this vacuum probability before v3's
-# deeper manifest is worth paying for.
-DEPTH_UPGRADE_W0_K12_MIN = 0.50
+# Upgrade rule, measured not predicted. The decisive quantity is the SIGNAL's
+# weight-1 survival at v2's full depth (k=12, 192 CZ), measured directly by one
+# extra probe circuit.
+#
+# It replaced a vacuum W0(k=12) proxy, which was systematically optimistic: T1
+# relaxes |1> -> |0>, the direction that PROTECTS |00000>, so vacuum is blind to
+# the relaxation of a prepared excitation. At ~48 sequential CZ on the
+# excitation's worldline, a chain at W0(k=12)=0.50 implies signal survival nearer
+# 0.39-0.48 depending on T1 -- and the shortfall shows up as CENSORING at large k
+# (theta=0.22 arrives at k~11.93 and simply never crosses), not as a G5 failure,
+# because G5's survival term is a max over k and reads the shallowest circuit.
+# So the vacuum proxy could "earn" v3 and still deliver only the n=4 result v2
+# would have given, at +32% cost. Measure the thing that governs censoring.
+DEPTH_UPGRADE_W1SURV_K12_MIN = 0.50
+
+# Vacuum survival at the same depth is still RECORDED for diagnostics, and the
+# vacuum-vs-signal gap is itself informative, but it no longer decides anything.
+DEPTH_UPGRADE_W0_K12_MIN = 0.50  # recorded only; not decisive
 
 # Run #1, as recorded in the handoff. Used to verify that a re-fetch attributes
 # circuits to the right slots -- v1's circuit ORDER was never recorded, so matching

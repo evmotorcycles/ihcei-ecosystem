@@ -102,14 +102,24 @@ def rank_chains(backend, metrics, top=10, verbose=True):
     return scored
 
 
-def build_probe_circuits(chain, ks=(1, 3, 6, 12), theta_idx=4):
-    """Vacuum circuits at matched depth: start in |00000>, evolve, measure."""
-    out = []
-    for k in ks:
-        spec = m.CircuitSpec("vacuum", theta_idx, k)
-        qc = m.build_qiskit_circuit(spec)
-        qc.name = f"g0probe_k{k}"
-        out.append((k, qc))
+def build_probe_circuits(chain, ks=(1, 3, 6, 12), theta_idx=4, probe_signal=True,
+                         signal_k=12):
+    """Probe circuits for one candidate chain.
+
+    Vacuum arm: start in |00000>, evolve, measure -- pure noise accumulation.
+    Signal arm (default ON, one circuit at k=12): start with a real excitation
+    and measure weight-1 survival at v2's full depth. Vacuum cannot stand in for
+    this, because T1 protects |00000> while it damps a prepared excitation.
+
+    Returns [(kind, k, circuit)] -- 4 vacuum + 1 signal = 5 per chain.
+    """
+    out = [("vacuum", k, m.build_qiskit_circuit(m.CircuitSpec("vacuum", theta_idx, k)))
+           for k in ks]
+    if probe_signal:
+        out.append(("signal", signal_k,
+                    m.build_qiskit_circuit(m.CircuitSpec("signal", theta_idx, signal_k))))
+    for kind, k, qc in out:
+        qc.name = f"g0probe_{kind}_k{k}"
     return out
 
 
@@ -122,39 +132,58 @@ def w0_from_counts(counts):
     return zero / total
 
 
-def g0_probe(backend, chain, shots=m.SHOTS, ks=(1, 3, 6, 12), verbose=True):
-    """Submit the probe for one candidate chain. Returns (passed, detail)."""
+def g0_probe(backend, chain, shots=m.SHOTS, ks=(1, 3, 6, 12), verbose=True,
+             probe_signal=True, signal_k=12):
+    """Submit the probe for one candidate chain. Returns (passed, detail).
+
+    5 circuits per chain by default (4 vacuum + 1 signal), so 10 for the top-2.
+    """
     from qiskit import transpile
 
-    pairs = build_probe_circuits(chain, ks)
-    circuits = [transpile(qc, backend, initial_layout=list(chain)) for _, qc in pairs]
+    triples = build_probe_circuits(chain, ks, probe_signal=probe_signal,
+                                   signal_k=signal_k)
+    circuits = [transpile(qc, backend, initial_layout=list(chain))
+                for _, _, qc in triples]
     job = backend.run(circuits, shots=shots)
     res = job.result()
 
-    w0 = {}
-    for i, (k, _) in enumerate(pairs):
-        w0[k] = w0_from_counts(res.get_counts(i))
+    w0, w1_surv_k12 = {}, None
+    for i, (kind, k, _) in enumerate(triples):
+        counts = res.get_counts(i)
+        if kind == "vacuum":
+            w0[k] = w0_from_counts(counts)
+        else:
+            _pops, surv = m.weight1_populations(counts)
+            w1_surv_k12 = surv
+    # G0 is decided by k=3 vacuum health ALONE. Frozen, unchanged.
     passed = bool(w0.get(3, 0.0) >= G0_W0_K3_MIN)
     detail = {"chain": list(chain), "w0": w0, "threshold": G0_W0_K3_MIN,
               "passed": passed, "job_id": str(job.job_id()),
-              # k=12 is v2's FULL depth (192 CZ). It is a depth INDICATOR for the
-              # v3 upgrade rule, never a health gate -- G0 is decided by k=3 alone.
-              "w0_k12": w0.get(12)}
+              # Both depth numbers at v2's full depth (192 CZ) are recorded. The
+              # SIGNAL one decides the v3 upgrade; the vacuum one is kept because
+              # the gap between them measures how optimistic the old proxy was.
+              # Neither is a health gate: G0 is decided by W0(k=3) alone.
+              "w0_k12": w0.get(12),
+              "w1_surv_k12": w1_surv_k12}
     if verbose:
         pretty = "  ".join(f"W0(k={k})={v:.3f}" for k, v in sorted(w0.items()))
-        print(f"[G0] chain={list(chain)}  {pretty}  -> "
+        sig = ("  signal w1_surv(k=12)=n/a" if w1_surv_k12 is None
+               else f"  signal w1_surv(k=12)={w1_surv_k12:.3f}")
+        print(f"[G0] chain={list(chain)}  {pretty}{sig}  -> "
               f"{'PASS' if passed else 'FAIL'} (need W0(k=3) >= {G0_W0_K3_MIN})")
     return passed, detail
 
 
-def run_gate(backend, metrics, n_candidates=2, workdir=".", verbose=True):
+def run_gate(backend, metrics, n_candidates=2, workdir=".", verbose=True,
+             probe_signal=True):
     """Rank, then probe the top candidates. Returns (chain or None, record)."""
     ranked = rank_chains(backend, metrics, verbose=verbose)
     record = {"calibration_set_id": metrics.get("calibration_set_id"),
               "ranked_top": ranked[:10], "probes": []}
     chosen = None
     for cand in ranked[:n_candidates]:
-        passed, detail = g0_probe(backend, cand["chain"], verbose=verbose)
+        passed, detail = g0_probe(backend, cand["chain"], verbose=verbose,
+                                  probe_signal=probe_signal)
         detail["pred_w0_k3"] = cand["pred_w0_k3"]
         record["probes"].append(detail)
         if passed:
@@ -173,17 +202,27 @@ def run_gate(backend, metrics, n_candidates=2, workdir=".", verbose=True):
 
 # --------------------------------------------------- protocol decision (checked)
 def decide_protocol(record):
-    """Pick v2 or v3 from MEASURED depth survival. The gate decides, not a forecast.
+    """Pick v2 or v3 from a MEASURED signal survival. The gate decides, not a forecast.
 
     Rule, fixed in advance:
         among chains that PASSED G0 (W0(k=3) >= 0.70), take the best measured
-        W0(k=12). If it is >= DEPTH_UPGRADE_W0_K12_MIN (0.50), the chain has
-        demonstrably held v2's full depth of 192 CZ and v3's deeper manifest is
-        worth +32% credits. Otherwise stay on v2.
+        SIGNAL weight-1 survival at k=12. If it is >= 0.50, the chain has
+        demonstrably carried a real excitation through v2's full depth of 192 CZ
+        and v3's deeper manifest is worth +32% credits. Otherwise stay on v2.
 
-    Rationale for defaulting to v2: n_valid=4 is already a usable fork test --
-    -0.5 against 0 is an enormous separation -- so the burden of proof is on the
-    upgrade. Paying more for tails that censor buys nothing.
+    This is a direct measurement, not the vacuum W0(k=12) proxy it replaced.
+    Vacuum is blind to T1 relaxation of the prepared excitation -- T1 drives
+    |1> -> |0>, the direction that PROTECTS |00000> -- so the proxy ran
+    optimistic, and the shortfall surfaces as CENSORING at large k rather than as
+    a G5 failure (G5's survival term is a max over k and reads the shallowest
+    circuit). The old proxy could therefore have bought v3 and returned the same
+    n=4 result v2 gives, at +32% cost.
+
+    Defaulting to v2 is deliberate: n_valid=4 is already a usable fork test, so
+    the burden of proof sits on the upgrade.
+
+    This changes the INDICATOR only. G0 (W0(k=3) >= 0.70) and G5 (0.50) are
+    frozen and untouched.
 
     Returns (protocol, reason, detail).
     """
@@ -191,22 +230,30 @@ def decide_protocol(record):
     if not passing:
         return None, "no chain passed G0 (W0(k=3) >= 0.70) — HOLD_G0", {}
 
-    best = max(passing, key=lambda p: (p.get("w0_k12") or 0.0))
-    w12 = best.get("w0_k12")
-    if w12 is None:
-        return "v2", ("W0(k=12) not measured; defaulting to v2 rather than paying "
-                      "+32% on an unverified depth claim"), {"chain": best["chain"]}
+    best = max(passing, key=lambda p: (p.get("w1_surv_k12") or 0.0))
+    s12 = best.get("w1_surv_k12")
+    v12 = best.get("w0_k12")
+    detail = {"chain": best["chain"], "w0_k3": best["w0"].get(3),
+              "w0_k12": v12, "w1_surv_k12": s12,
+              "threshold": m.DEPTH_UPGRADE_W1SURV_K12_MIN,
+              "indicator": "signal w1_surv(k=12), direct measurement"}
+    if s12 is not None and v12 is not None:
+        detail["vacuum_optimism_gap"] = v12 - s12
 
-    # What v2-depth survival implies for v3's deeper manifest, reported not gated.
-    implied_k16 = w12 ** (256.0 / 192.0) if w12 > 0 else 0.0
-    detail = {"chain": best["chain"], "w0_k3": best["w0"].get(3), "w0_k12": w12,
-              "threshold": m.DEPTH_UPGRADE_W0_K12_MIN,
-              "implied_survival_at_256cz": implied_k16}
+    if s12 is None:
+        return "v2", ("signal w1_surv(k=12) not measured; defaulting to v2 rather "
+                      "than paying +32% on an unverified depth claim"), detail
 
-    if w12 >= m.DEPTH_UPGRADE_W0_K12_MIN:
-        return "v3", (f"W0(k=12)={w12:.3f} >= {m.DEPTH_UPGRADE_W0_K12_MIN} — chain "
-                      f"holds v2's full depth; v3 (K_MAX=16) earned. Implied "
-                      f"survival at v3's 256 CZ: {implied_k16:.3f}"), detail
-    return "v2", (f"W0(k=12)={w12:.3f} < {m.DEPTH_UPGRADE_W0_K12_MIN} — the chain "
-                  f"does not hold v2's own full depth, so v3's longer tails would "
-                  f"censor. Staying on v2; not paying +32%."), detail
+    if s12 >= m.DEPTH_UPGRADE_W1SURV_K12_MIN:
+        return "v3", (f"signal w1_surv(k=12)={s12:.3f} >= "
+                      f"{m.DEPTH_UPGRADE_W1SURV_K12_MIN} — a real excitation "
+                      f"survives v2's full depth; v3 (K_MAX=16) earned"), detail
+
+    extra = ""
+    if v12 is not None and v12 >= m.DEPTH_UPGRADE_W0_K12_MIN:
+        extra = (f" NOTE vacuum W0(k=12)={v12:.3f} would have passed the old "
+                 f"proxy — exactly the optimism the direct measurement removes.")
+    return "v2", (f"signal w1_surv(k=12)={s12:.3f} < "
+                  f"{m.DEPTH_UPGRADE_W1SURV_K12_MIN} — the excitation does not "
+                  f"survive v2's own full depth, so v3's longer tails would "
+                  f"censor. Staying on v2; not paying +32%.{extra}"), detail

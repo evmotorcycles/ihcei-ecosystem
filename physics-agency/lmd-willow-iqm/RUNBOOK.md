@@ -26,8 +26,22 @@ expects.
 
 ### Getting the token in, without it touching chat, history or the repo
 
-The runner asks for the token itself, at the moment access is first needed, with
-hidden input. You do not have to export anything:
+**Before any network command the runner asks where the token should come from and
+waits for your answer.** It never assumes:
+
+```
+IQM token needed. Choose where to put it (I will wait):
+ [1] Paste hidden now via getpass (recommended; not echoed, not stored)
+ [2] You write .iqm_token (chmod 600) yourself, then reply '2'
+ [3] You export IQM_TOKEN in your shell, then reply '3'
+ I never echo, log, or commit the token.
+Choice for the connection check [1/2/3]:
+```
+
+It flags what it can already see (`IQM_TOKEN` set, or `.iqm_token` present), and
+if you pick an option whose source is missing it says so and asks again rather
+than failing later with an opaque 401. Nothing proceeds until you answer **and**
+the 0-credit connect check passes.
 
 ```
 $ python3 run_lmd_willow.py connect
@@ -39,16 +53,11 @@ IQM Resonance token for the connection check (hidden):
 
 `getpass` keeps it off the screen and out of shell history. It lives in the
 process environment only — never a command line, a log, a report or the repo.
+`.iqm_token` must be `chmod 600`; a group- or world-readable file is **refused**,
+and the filename is in `.gitignore`.
 
-Three sources are tried in order:
-
-1. **`IQM_TOKEN` already exported** — used as-is.
-2. **`.iqm_token` beside the runner** — must be `chmod 600`; the runner *refuses*
-   a group- or world-readable file. It is in `.gitignore`.
-3. **Hidden `getpass` prompt** — the default when stdin is a terminal.
-
-On a non-interactive stdin the runner cannot show the prompt, so it stops and
-prints these instead of failing later with an opaque 401:
+On a non-interactive stdin the runner cannot wait for a choice, so it prints the
+menu plus these and stops:
 
 ```bash
 read -rs IQM_TOKEN && export IQM_TOKEN          # hidden, no shell history
@@ -131,42 +140,62 @@ names including the offline QB4 while the backend exposes 19, so
 degraded qubits. The engine reads `backend._qb_to_idx` and raises rather than
 guessing.
 
-## Step 3 — G0. The execution gate *and* the protocol decision. ≤8 circuits.
+## Step 3 — G0. The execution gate *and* the protocol decision. 10 circuits.
 
 ```bash
 python3 run_lmd_willow.py g0 --i-accept-credit-spend
 ```
 
 **No sweep is submitted without a G0 pass.** Probes the top-2 ranked chains with
-4 vacuum circuits each at **k = 1, 3, 6, 12**, reading two different things from
-the same 8 circuits:
+**5 circuits each — 4 vacuum at k = 1, 3, 6, 12 and 1 signal at k = 12** — reading
+three distinct things:
 
-- **W0(k=3) ≥ 0.70 — the health gate.** Pass/fail for G0. Unchanged, and not
-  moved to suit anything.
-- **W0(k=12) — the depth indicator.** k=12 is v2's *full* depth, 192 CZ. This is
-  not a gate; it feeds the upgrade rule below.
+- **W0(k=3) ≥ 0.70 — the health gate.** Pass/fail for G0. Frozen, unmoved.
+- **signal w1_surv(k=12) — the upgrade indicator.** A *real excitation* carried
+  through v2's full depth of 192 CZ. This is what decides v2 vs v3.
+- **W0(k=12) — recorded only.** Kept because the gap between it and the signal
+  number measures how optimistic a vacuum proxy is on this hardware.
+
+### Why the indicator is a signal circuit, not vacuum
+
+T1 drives |1⟩→|0⟩, which is the direction that *protects* |00000⟩. Vacuum is
+therefore blind to the relaxation of a prepared excitation. At ~48 sequential CZ
+a chain at W0(k=12)=0.50 implies signal survival nearer **0.39–0.48** depending
+on T1 — and that shortfall appears as **censoring** at large k (θ=0.22 arrives at
+k≈11.93 and simply never crosses 0.30), *not* as a G5 failure, because G5's
+survival term is a max over k and reads the shallowest circuit. A vacuum proxy
+could thus have bought v3 and returned the very n=4 result v2 gives, at +32%
+cost. The probe now measures the quantity that governs censoring.
+
+This changes the **indicator** only. G0 (0.70) and G5 (0.50) are frozen and
+untouched.
 
 The ranking heuristic is optimistic — it predicted 0.615 for the chain that
 empirically gave 0.034 — so the probe, not the score, decides. Failure ⇒
 `HOLD_G0`, exit code 2, sweep not submitted.
 
+Candidates carried over: `[7,12,13,14,18]` and `[7,8,9,14,18]`. The run #1 chain
+`[0,1,3,4,5]` ranked #8/213 and empirically failed.
+
 ### The upgrade rule, applied automatically
 
 ```
 among chains that PASSED G0:
-    best measured W0(k=12) ≥ 0.50  →  v3  (K_MAX=16, 245 circuits)
-    otherwise                      →  v2  (K_MAX=12, 185 circuits)
+    best measured signal w1_surv(k=12) ≥ 0.50  →  v3  (K_MAX=16, 245 circuits)
+    otherwise                                  →  v2  (K_MAX=12, 185 circuits)
 ```
 
 The logic: if a chain cannot hold v2's *own* full depth at 50%, v3's longer tails
 will censor, and paying +32% buys nothing.
 
-**W0(k=12) is a vacuum proxy, not a gate.** It measures noise accumulation from
-`|00000⟩`, and it selects the protocol only. The actual gate on the signal is
-**G5** (`max(signal − vacuum) ≥ 0.08` and `w1_surv ≥ 0.50`), computed from the
-signal arm's weight-1 postselection in `evaluate_gates`, which never sees
-`w0_k12`. So a v3 run can still censor θ=0.22 if signal survival fails — the
-indicator decides what you pay for, G5 decides what counts. `decide_protocol()` applies this and
+**The indicator is not a gate.** It selects the protocol only. The actual gate on
+the signal is **G5** (`max(signal − vacuum) ≥ 0.08` and `w1_surv ≥ 0.50`),
+computed in `evaluate_gates`, which never sees any probe value. The indicator
+decides what you pay for; G5 decides what counts; and the n=4 fallback covers
+θ=0.22 censoring either way.
+
+`g0_probe.json` records both depth numbers, the decision, the reason, and
+`vacuum_optimism_gap = W0(k=12) − w1_surv(k=12)`. `decide_protocol()` applies this and
 prints the verdict plus the exact next command, so the decision is recorded in
 `g0_probe.json` rather than made by judgement at the keyboard. It also reports the
 implied survival at v3's 256 CZ (`W0(k=12)^(256/192)`) for context.
