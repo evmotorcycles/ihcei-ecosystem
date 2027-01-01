@@ -13,9 +13,12 @@
   "best_single_raw": "blosum62",
   "decisive_D_minus_bestsingle_AURC": {
     "mean": 0.0018689252650700898,
-    "ci95": [-0.0027411975931809565, 0.007312626357572031],
+    "ci95": [
+      -0.0027411975931809565,
+      0.007312626357572031
+    ],
     "observed_verdict": "CI spans zero -> NATIVE SUFFICES (wrapper does not beat best single predictor)",
-    "AUDIT_NOTE": "point estimate from the AURC table is -0.002201 (D better) while the bootstrap mean is +0.001869 (D worse). ~40 standard errors of the bootstrap mean apart, so not Monte Carlo noise. Cluster-bootstrap bias was tested on synthetic grouped data and REJECTED (bias -0.00011 on a -0.013 effect). Stable-sort tie-breaking on BLOSUM62's ~20 distinct values accounts for only ~0.001. Cause unresolved; conclusion unaffected since both readings span zero. Recompute with tie-aware AURC before publishing the number."
+    "AUDIT_NOTE": "point estimate from the AURC table is -0.002201 (D better) while the bootstrap mean is +0.001869 (D worse), ~40 standard errors of the bootstrap mean apart. FOUR causes tested: (1) cluster-bootstrap bias -- real but |shift| ~0.001 with UNSTABLE SIGN across four simulations (+0.0012 once, -0.0009 to -0.0014 three times); an earlier 'rejected' verdict used insufficiently heterogeneous group sizes and was wrong. (2) stable-sort tie-breaking on BLOSUM62's ~20 distinct values -- ~0.001. (3) max-selection over the three baselines -- RULED OUT, the argmin comparator never switched in 250 resamples at n~700k. (4) in-sample vs OOF optimism -- RULED OUT, +0.000021. Combined ~0.002 with unstable sign vs a required +0.0041 with definite sign, so this is NOT a statistical artifact of selective.py. Most likely the AURC table and the bootstrap were computed on different row subsets (grantham/blosum return NaN for non-standard residues) or different score vectors -- that lives in the battery runner, not in this package. Supporting: the point estimate sits on the CI's lower bound (-0.00274), not near its centre. Conclusion UNAFFECTED: both readings span zero. Fix in selective_fixed.py (tie-aware AURC + point-vs-CI consistency assertion)."
   },
   "selective_risk@cov": {
     "D_0.80": 0.3997188757182941,
@@ -23,7 +26,10 @@
     "bestsingle_0.80": 0.4052839157776066,
     "bestsingle_0.50": 0.3505612426613357
   },
-  "coverage@risk<=0.25": {"D": 0.11923407787612145, "bestsingle": 0.12136530946660329},
+  "coverage@risk<=0.25": {
+    "D": 0.11923407787612145,
+    "bestsingle": 0.12136530946660329
+  },
   "permutation_null_D": {
     "observed_gain": 0.08404622225369035,
     "null_mean": -0.0018488624649734746,

@@ -74,19 +74,57 @@ bootstrap mean  D − best = +0.001869   (D worse)
 A gap of ~0.004 against a bootstrap SD of ~0.0026. With 600 draws the standard error of
 the bootstrap *mean* is ~0.0001, so this is **~40 SEs — not Monte Carlo noise.**
 
-Two hypotheses were tested here and **both fail to explain it**:
+**Four candidate causes were tested. None accounts for it.**
 
-- *Cluster-bootstrap bias* — **rejected.** On synthetic grouped data (200 groups, sizes
-  61–2,986, heterogeneous base rates) the bootstrap mean tracked the point estimate to
-  −0.00011 on a −0.013 effect. The estimator is essentially unbiased.
-- *Tie-breaking* — **partial only.** `argsort(kind="mergesort")` is stable, so AURC of a
-  heavily-tied score (BLOSUM62 has ~20 distinct values) depends on row order. Measured
-  spread across random row permutations is ~0.001, about a quarter of the gap.
+| Hypothesis | Verdict | Magnitude |
+|---|---|---|
+| Cluster-bootstrap bias | **real but insufficient** | \|shift\| ~0.001, **sign unstable** |
+| Stable-sort tie-breaking | **real but insufficient** | ~0.001 |
+| Max-selection over the 3 baselines | **ruled out** | comparator never switched |
+| In-sample vs OOF optimism | **ruled out** | +0.000021 |
 
-The conclusion is **unaffected** — both readings put the CI across zero, so Test 1 lands on
-"native suffices" either way. But the discrepancy signals a bug worth locating before the
-number is published. Recommended: recompute with explicit tie-aware AURC (average ranks
-within tie blocks) and confirm the point estimate and bootstrap mean agree.
+- *Cluster-bootstrap bias.* An initial simulation (200 groups, sizes 61–2,986) showed
+  −0.00011 on a −0.013 effect and this was **wrongly reported as rejected**. With
+  ProteinGym-realistic heterogeneity (217 groups, sizes 87–11,989, 138×) the shift is
+  ~0.001 — but across four simulations its **sign flips** (+0.0012 once, −0.0009 to
+  −0.0014 three times). Real, small, and not reliably positive.
+- *Tie-breaking.* `argsort(kind="mergesort")` is stable, so AURC of a heavily-tied score
+  (BLOSUM62: ~20 distinct values, tie blocks ~35,000 rows) depends on row order. Measured
+  spread across random row permutations ~0.001.
+- *Max-selection.* If the comparator were re-chosen as the argmin inside each resample, the
+  difference would be biased positive. But at n ≈ 700k the argmin **never switched in 250
+  resamples**, even with near-tied baselines. Not the cause.
+- *Optimism.* Three parameters on 700k rows cannot overfit: OOF − in-sample AURC = +0.000021.
+
+Combined available magnitude ~0.002 **with unstable sign**, against a required **+0.0041
+with definite sign**. The discrepancy is therefore **not a statistical artifact of the
+methods in `selective.py`.**
+
+**Remaining explanation:** the AURC table and the bootstrap were not computed on identical
+inputs — different row subsets (NaN handling in `grantham`/`blosum`, which return `np.nan`
+for non-standard residues) or different score vectors. That lives in the battery runner,
+which is not in this package. Supporting evidence: the point estimate −0.0022 sits almost
+exactly on the CI's **lower bound** (−0.00274) rather than near its centre, which is the
+signature of two quantities computed on different things.
+
+The Test 1 conclusion is **unaffected** — both readings span zero, so "native suffices"
+stands.
+
+### The fix
+
+[`selective_fixed.py`](selective_fixed.py) is a drop-in replacement for the two affected
+functions:
+
+1. **Tie-aware AURC.** Outcomes are averaged within each block of equal scores — the
+   expectation under random tie-breaking. Verified: spread across random row permutations
+   goes from 1.18e-03 (continuous) and 9.23e-04 (discrete) to **exactly 0.0**. Note even
+   the "continuous" wrapper score has ties, because `np.clip(…, 0, 1)` piles values at the
+   boundaries.
+2. **A consistency assertion.** `cluster_bootstrap_aurc_diff` now returns the point
+   estimate alongside the bootstrap summary and sets `consistent=False` when the point
+   estimate falls outside the CI, plus raises on non-finite inputs rather than letting a
+   differing row set pass silently. That turns this entire class of bug into a loud
+   failure.
 
 ### 2. A misleading string in the results JSON
 
