@@ -14,9 +14,10 @@
   "results_spec_curve_sha256": "68aac272c928426881cf0c383b241e6943080cb36af74166ea9defabe45c3ca1",
   "results_forensic_sha256": "80498ba65a48a67f23d24d458a89e07827ebf4342ebdd384afc7f55ac334b5be",
   "audit_memo_sha256": "3317c5610a436daef3bd6fc191181891442fdd22de4cf77b1d11200aa7762e72",
-  "selective_readme_sha256": "d1e7be78fcd7270c33d1717af12f0eccc9119406dd7ba9a1dd9ceef761822966",
+  "selective_readme_sha256": "471de37c9cf18aa85a059e1e2bf51975590fb7deb6d48b59296e11d0672a4109",
   "pg_battery_sha256": "7c641f9c01d6f16047927a5fe92da133e7451600c254468d009416d5cad17c8f",
   "selective_fixed_sha256": "14b5106e4edf40eac3c2637bc9a41c481eba48da8b6382d2e5574195f3ee8f1f",
-  "selective_py_sha256": "ea942c8c4c2a4966d48dede4469b0a33830a21258901f5d73da2e2413bee88c5",
-  "selective_protocol_sha256": "e499fc48e9f01faba50e3adb575aa8990bac35164d4c9014b50c61279a6ac236"
+  "selective_py_sha256": "d3ecaa96c1682bf42548d378007b20d074aa960dc993ee9aa177bbb9518cd281",
+  "selective_protocol_sha256": "e499fc48e9f01faba50e3adb575aa8990bac35164d4c9014b50c61279a6ac236",
+  "selective_notebook_sha256": "3caa872f17ad96035c70f5b96184f7b59dde91c625dd78cda997fd81db252327"
 }

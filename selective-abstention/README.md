@@ -141,19 +141,28 @@ The `interpretation` field is static boilerplate describing the *condition*, not
 observed result — which is positive with a CI spanning zero. The prose reads it correctly,
 but a reviewer skimming the JSON would conclude the opposite. Make it a computed verdict.
 
-### 3. `selective.py` will break on scikit-learn 1.14
+### 3. `selective.py` would have broken on scikit-learn 1.14 — **fixed**
 
-`group_oof_logit` calls `LogisticRegression(max_iter=2000, C=1.0)`. As of sklearn 1.10 this
-emits:
+`group_oof_logit` called `LogisticRegression(max_iter=2000, C=1.0)`. As of sklearn 1.10
+that emits:
 
 ```
 FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14.
 Use alpha instead. Note that setting alpha=1/C gives the same results.
 ```
 
-Colab tracks sklearn closely, so this becomes a hard failure on upgrade. Fix: drop the
-argument (1.0 is the default) or pass `alpha=1.0`. Flagged rather than patched, since
-`selective.py` is kept verbatim as the version that produced `pg_battery.json`.
+Colab tracks sklearn closely, so this was a hard failure waiting on an upgrade.
+
+**Fix applied:** the argument is dropped rather than replaced with `alpha=1.0`. Dropping it
+is the only form valid on *every* version — `alpha` does not exist before 1.10, so
+`alpha=1.0` would simply move the breakage to older environments. It is also provably
+behaviour-neutral: `C` and `alpha` both default to 1.0, and fitting the same data both ways
+gives **bit-identical coefficients and intercept**.
+
+Both call sites were patched (`selective.py` and the notebook); a repo-wide grep confirms
+no remaining `C=` usage, and `selective.py` now runs clean under
+`python3 -W error::FutureWarning`. **The numbers in `pg_battery.json` are unaffected** — the
+file is otherwise the version that produced them.
 
 ## Verification performed
 
@@ -168,7 +177,7 @@ scatter yields a null mean of −0.0003 against an observed gain of 0.134.
 | File | Status |
 |---|---|
 | `LISM_Test_Protocol_DeepMind.md` | Author's protocol, with three **[Audit amendment]** blocks applied in place and a new §7 on keeping claims separate |
-| `selective.py` | Battery library, **verbatim** as it produced `pg_battery.json`. Functions verified; see the sklearn 1.14 note above |
+| `selective.py` | Battery library as it produced `pg_battery.json`, with one behaviour-neutral sklearn 1.14 compatibility fix. Functions verified |
 | `selective_fixed.py` | Drop-in replacement for `aurc` and `cluster_bootstrap_aurc_diff` — tie-aware, with a point-vs-CI consistency assertion |
 | `LISM_selective_abstention_audit.ipynb` | 16 cells; valid under IPython transformation (`!pip` magics in cells 1 and 7 parse correctly in Colab) |
 | `pg_battery.json` | Offline validation results, with the audit note on the sign discrepancy |

@@ -15,7 +15,13 @@ stable mergesort, so its value is not a function of the data alone; and
 `cluster_bootstrap_aurc_diff` returns no point estimate, so a mismatch between
 the headline AURC table and the bootstrap cannot be detected. Both are fixed in
 `selective_fixed.py`, which is a drop-in replacement for those two functions.
-This file is kept verbatim as the version that produced `pg_battery.json`.
+
+Otherwise this file is the version that produced `pg_battery.json`, with exactly
+one change: `LogisticRegression(max_iter=2000, C=1.0)` lost its `C` argument.
+That is a forward-compatibility fix, not a behaviour change -- `C` was deprecated
+in scikit-learn 1.10 and is removed in 1.14, and omitting it is bit-identical
+(verified: same coefficients and intercept to full precision). The numbers in
+`pg_battery.json` are unaffected.
 """
 import numpy as np
 import pandas as pd
@@ -96,7 +102,11 @@ def group_oof_logit(df, feat_cols, y_col, group_col, n_splits=5, seed=42, standa
             sc = StandardScaler().fit(X[tr]); Xtr, Xte = sc.transform(X[tr]), sc.transform(X[te])
         else:
             Xtr, Xte = X[tr], X[te]
-        lr = LogisticRegression(max_iter=2000, C=1.0)
+        # C=1.0 omitted deliberately: `C` was deprecated in scikit-learn 1.10 and is
+        # removed in 1.14, while `alpha=1.0` does not exist before 1.10. Omitting the
+        # argument is the only form valid on every version, and is bit-identical to
+        # C=1.0 since both it and alpha default to 1.0 (verified: same coefficients).
+        lr = LogisticRegression(max_iter=2000)
         lr.fit(Xtr, y[tr])
         oof[te] = lr.predict_proba(Xte)[:, 1]
     return oof
