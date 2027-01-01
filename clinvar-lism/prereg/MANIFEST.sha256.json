@@ -8,5 +8,8 @@
   "digest_algorithm": "SHA-256, full 64 hex characters (not truncated)",
   "clinvar_release": "2026-12-28T23:55:59Z",
   "afdb_version": 6,
-  "afdb_provider": "GDM"
+  "afdb_provider": "GDM",
+  "notebook_sha256": "f0f4a55ebdc109288181ba4092af6f1cc7625fdd0c0aa3c06935da312bff0046",
+  "notebook_builder_sha256": "4b136bc700e4c00fc3469d513d03096a8dda200909681dd8a61f3a2c59fd2339",
+  "results_spec_curve_sha256": "b4dc5207ceafc6bd9429b471286f5728362b4635574544e1e6d37f32acfceae6"
 }

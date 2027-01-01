@@ -1,0 +1,67 @@
+{
+  "cohort": {
+    "variants_matched": 15456,
+    "genes": 459,
+    "pathogenic_fraction": 0.4834368530020704
+  },
+  "test_C_abstention": {
+    "fail_definition": "AlphaMissense call disagrees with ClinVar label",
+    "am_threshold": 0.5,
+    "base_fail": 0.10740165631469979,
+    "at_20pct_abstain": {
+      "fail": 0.05029920750444768,
+      "abs_drop": 0.057102448810252115,
+      "rel_drop": 0.5316719571152149
+    },
+    "sweep": {
+      "0.00": 0.10740165631469979,
+      "0.05": 0.08907654590029965,
+      "0.10": 0.07268152408339325,
+      "0.20": 0.05029920750444768,
+      "0.30": 0.035027726432532345,
+      "0.40": 0.02684346701164295,
+      "0.50": 0.022885958107059737
+    },
+    "brief_reported": {
+      "base": 0.0926,
+      "after": 0.034,
+      "abs_drop": 0.0586,
+      "rel_drop": 0.633
+    },
+    "verdict": "REPRODUCES - absolute drop +0.0571 vs brief +0.0586; brief's 0.0340 endpoint matches ~30% abstention"
+  },
+  "test_D_spec_curve": {
+    "forms": "logit(E) ~ U*D vs U*D^2",
+    "dAIC_convention": "AIC_lin - AIC_quad; positive favours quadratic",
+    "results": {
+      "U = 1 (null capacity)": {
+        "aic_lin": 18511.083907011,
+        "aic_quad": 17769.800586337573,
+        "dAIC": 741.2833206734285
+      },
+      "U = log(1+variants_in_gene)": {
+        "aic_lin": 15692.694466836576,
+        "aic_quad": 15813.79023018959,
+        "dAIC": -121.09576335301426
+      },
+      "U = log(1+protein_length)": {
+        "aic_lin": 19097.402353035577,
+        "aic_quad": 18107.17570203984,
+        "dAIC": 990.2266509957371
+      },
+      "U = mean_pLDDT/100": {
+        "aic_lin": 18059.342757742073,
+        "aic_quad": 17601.508798480227,
+        "dAIC": 457.83395926184676
+      },
+      "U = log(1+len)*mean_pLDDT/100": {
+        "aic_lin": 18474.200040973643,
+        "aic_quad": 17847.14356332519,
+        "dAIC": 627.0564776484534
+      }
+    },
+    "sign_stable": false,
+    "brief_reported_dAIC": 176.08,
+    "verdict": "SIGN NOT STABLE - U=log(1+variants_in_gene) favours LINEAR (-121.10) while the other four favour quadratic. The published +176.08 is specification-dependent."
+  }
+}

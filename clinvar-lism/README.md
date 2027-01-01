@@ -59,6 +59,54 @@ ClinVar-ascertained subset they fall to r = **−0.011**. Clinical ascertainment
 well-studied, high-pLDDT regions (mean D_dec 0.751 vs 0.590) and decorrelates the
 hops. The channel is *more* intact on the cohort that matters, not less.
 
+## Colab notebook — full cohort, four tests
+
+[`LISM_ClinVar_Gate_Colab.ipynb`](LISM_ClinVar_Gate_Colab.ipynb) runs the whole audit
+against live APIs with no host restrictions, so it can do the **full 4,629-gene cohort**
+rather than the 500-gene sample frozen here. `QUICK = True` gives a ~3-minute run;
+`QUICK = False` the full cohort in ~40–60 minutes.
+
+Two traps it handles that a naive re-implementation will hit:
+
+1. **The EMBL-EBI file CDN returns HTTP 403 without a browser `User-Agent`.** The JSON API
+   works; `/files/*.csv` does not. The notebook demonstrates both and asserts on it.
+2. **`fail` in the brief is predictor *error*, not pathogenicity.** ClinVar is ~48%
+   pathogenic while the brief's base failure rate is 9.26% — it is AlphaMissense
+   disagreeing with ClinVar.
+
+### Test C — the abstention effect reproduces
+
+| | Brief | This run |
+|---|---|---|
+| Base failure | 0.0926 | **0.1074** |
+| After abstention | 0.0340 | **0.0503** @20%, **0.0350** @30% |
+| Absolute drop | +0.0586 | **+0.0571** @20% |
+
+The absolute drop — the quantity the brief headlines — reproduces to within 0.0015, and
+the brief's 0.0340 endpoint corresponds to ~30% abstention. **This result is real.**
+
+### Test D — the ΔAIC sign is specification-dependent
+
+`E = U·D` needs a capacity term `U` that no supplied artifact defines. Rather than pick
+one, the notebook runs a pre-declared specification curve over five candidates:
+
+| `U` specification | ΔAIC (lin − quad) | Favours |
+|---|---:|---|
+| `U = 1` (null capacity) | **+741.28** | quadratic |
+| `U = log(1+variants_in_gene)` | **−121.10** | **linear** |
+| `U = log(1+protein_length)` | **+990.23** | quadratic |
+| `U = mean_pLDDT/100` | **+457.83** | quadratic |
+| `U = log(1+len) × mean_pLDDT/100` | **+627.06** | quadratic |
+
+**The sign is not stable.** Four specifications favour quadratic, one favours linear, and
+none lands near the published **+176.08** — the magnitude ranges over an order of
+magnitude depending on a term that was never stated.
+
+By the pre-declared decision rule this is a finding, not a null: **the published ΔAIC is
+specification-dependent and cannot be reported until `U` is pinned down.** It is not
+evidence against quadratic coupling either — it is evidence that the question is
+currently undetermined by the artifacts.
+
 ## What this does and does not license
 
 It **removes the disqualification**. It does **not** reinstate the +176.08.

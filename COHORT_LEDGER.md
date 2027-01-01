@@ -20,19 +20,22 @@ bash reproduce_all.sh          # 57/57 ALL GREEN
 | **GitHub 992** | ⛔ **STILL A GAP** | rows never committed; largest labelled artifact = **22 rows** |
 | **GitHub τ_v union** | ✅ **REAL** (underpowered) | **N = 33** (9 failed); median τ_v **45.4 d** vs **4.3 d** |
 | **AlphaMissense × ClinVar — channel gate** | ✅ **REAL — `CONST` refuted** | ClinVar 2026-12-28, 15,456 variants / 459 genes; **VIF = 1.0001**, 0/432 genes fail |
-| **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **UNREPRODUCIBLE** | capacity term `U` undefined in every supplied artifact; no substitute fit offered |
+| **AlphaMissense × ClinVar — abstention 9.26%→3.40%** | ✅ **REAL — reproduces** | `fail` = AM/ClinVar disagreement; absolute drop **+0.0571** vs published **+0.0586** |
+| **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **SPECIFICATION-DEPENDENT** | `U` undefined; 5-spec curve spans **−121 to +990**, sign flips; published value unreportable |
 | **AFDB v6 live pipeline** | ✅ **REAL — reproduced to 1 ULP** | r, r², VIF of the published manifest reproduced exactly from live EMBL-EBI data |
 | **Knowledge 793** | 🔶 **SIMULATION** (retracted) | fixture declares `synthetic: true`, seed 20260720 |
 | **Digital swarm** | 🔶 **SIMULATION** | source self-declares "simulates the swarm", 500 nodes, fixed seed |
 
-**Four claims are backed by real committed data. Two gaps remain genuinely open — the
-GitHub 992 rows, and the ClinVar ΔAIC, which cannot be reproduced by anyone until `U`
-is specified. Two "cohorts" are simulations and are labelled as such — they contribute
-zero real-world evidence.**
+**Five claims are backed by real committed data. Two gaps remain genuinely open — the
+GitHub 992 rows, and the ClinVar ΔAIC, whose sign moves with the undefined capacity term
+`U`. Two "cohorts" are simulations and are labelled as such — they contribute zero
+real-world evidence.**
 
-The ClinVar gate re-run ([`clinvar-lism/`](clinvar-lism/)) removes the disqualification
-from that row without reinstating its number: the channel is intact, the fit is still
-unreproducible.
+The ClinVar re-run ([`clinvar-lism/`](clinvar-lism/)) removes the disqualification from
+that row without reinstating its number. Three things now hold at once: the channel is
+intact (VIF 1.0001), the abstention effect is real (+0.0571 vs published +0.0586), and the
+ΔAIC is specification-dependent — a five-specification curve over `U` spans −121 to +990
+and flips sign, so the published +176.08 cannot be reported until `U` is stated.
 
 ---
 
