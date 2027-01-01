@@ -253,7 +253,45 @@ Recorded rather than quietly amended, on the same standard applied above.
 
 ---
 
-## 9. Assessment
+## 9. Reconciliation with the selective-abstention package
+
+A parallel workstream produced a selective-abstention battery, a test protocol, and a
+second short memo. Its direction — **retire the curvature headline, lead with selective
+abstention** — is correct and was reached independently. Its protocol §2.1 converges with
+§4 above on the N-scaling point. Three items need resolving before anything circulates.
+
+**(a) The short `LISM_Audit_Memo.md` contradicts this audit and must not ship.** It states
+"Test D: VERIFIED (quadratic coupling favored across all 5 candidate U definitions under
+full-scale cohort estimation)". That conflates two different analyses: Test D's sign
+stability holds for *this reconstruction's* intact channel with outcome = benign, whereas
+the brief's +176.08 used a collapsed single-hop channel with outcome = calibration success
+(§3). Sign agreement between different analyses is not confirmation of either. It also
+describes a **67.4%-coverage run on the pre-patch notebook** as full-scale. Its Tests A–C
+are sound and are covered with fuller evidence here. Superseded.
+
+**(b) The protocol understates the ClinVar case.** §2.1 treats the ΔAIC as real-but-
+negligible curvature inflated by N — true for ProteinGym and PoseBusters, too weak for
+ClinVar, where a constant `D_dec` makes it not a two-hop measurement at any magnitude. A
+replacement clause is proposed in [`selective-abstention/README.md`](selective-abstention/README.md).
+
+**(c) The battery's decisive statistic has an unexplained sign discrepancy.** Point
+estimate `AURC(D) − AURC(BLOSUM62) = −0.0022` (wrapper better) against a bootstrap mean of
+`+0.0019` (wrapper worse) — ~40 standard errors of the bootstrap mean apart, so not Monte
+Carlo noise. Cluster-bootstrap bias was tested on synthetic grouped data and **rejected**
+(−0.00011 on a −0.013 effect); stable-sort tie-breaking on BLOSUM62's ~20 distinct values
+explains only ~0.001. The Test 1 conclusion is unaffected — both readings span zero, so
+"native suffices" stands — but the cause should be found before the number is published.
+
+**What the battery establishes, and it is worth having:** on 696,311 real ProteinGym single
+mutants across 217 assays, selective abstention carries genuine signal (risk 0.427 → 0.351
+at 50% coverage, permutation p = 0.000, out-of-group ECE 0.009), while a calibrated wrapper
+does **not** out-rank the best single native predictor. That negative is the credible
+result, and it generalises the recommendation in §8: the defensible claim is that LISM
+*quantifies* what a confidence head buys, two-directionally — not that it beats one.
+
+---
+
+## 10. Assessment
 
 The brief is not overstated everywhere, and the parts that hold are genuinely strong: the
 ingestion layer is verifiable and verified, the isoform guard is correct, the abstention

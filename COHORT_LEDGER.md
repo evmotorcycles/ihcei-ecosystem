@@ -23,6 +23,8 @@ bash reproduce_all.sh          # 57/57 ALL GREEN
 | **AlphaMissense × ClinVar — abstention 9.26%→3.40%** | ✅ **REAL — reproduces** | `fail` = AM/ClinVar disagreement; absolute drop **+0.0571** vs published **+0.0586** |
 | **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **SINGLE-HOP — cannot bear the claim** | construction identified (AUC matches to 1.6%): `D_dec` was **constant**, so `D=D_enc·c` makes the two-hop fit *mathematically identical* to single-hop (ΔAIC 157.3839 for any c). Measures AlphaMissense confidence curvature, not two-hop coupling |
 | **AFDB v6 live pipeline** | ✅ **REAL — reproduced to 1 ULP** | r, r², VIF of the published manifest reproduced exactly from live EMBL-EBI data |
+| **ProteinGym selective abstention** | ✅ **REAL — signal confirmed** | 696,311 single mutants / 217 assays; risk 0.427 → 0.351 at 50% coverage, permutation p = 0.000, out-of-group ECE 0.009 |
+| **ProteinGym wrapper-beats-native** | ⛔ **NEGATIVE — native suffices** | AURC wrapper 0.343 vs BLOSUM62 0.345, CI spans zero. Point estimate and bootstrap disagree in sign (~40 SE) — unresolved, conclusion unaffected |
 | **Knowledge 793** | 🔶 **SIMULATION** (retracted) | fixture declares `synthetic: true`, seed 20260720 |
 | **Digital swarm** | 🔶 **SIMULATION** | source self-declares "simulates the swarm", 500 nodes, fixed seed |
 

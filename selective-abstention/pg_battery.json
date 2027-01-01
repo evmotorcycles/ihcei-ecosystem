@@ -1,0 +1,35 @@
+{
+  "N": 696311,
+  "n_assays": 217,
+  "n_proteins": 178,
+  "base_adverse_rate": 0.4266369481452972,
+  "AURC": {
+    "random_baseline": 0.4266369481452972,
+    "blosum62": 0.3447919679130499,
+    "neg_grantham": 0.36745703976494615,
+    "neg_d_hydro": 0.37647066697615145,
+    "LISM_D_groupOOF": 0.34259072589160683
+  },
+  "best_single_raw": "blosum62",
+  "decisive_D_minus_bestsingle_AURC": {
+    "mean": 0.0018689252650700898,
+    "ci95": [-0.0027411975931809565, 0.007312626357572031],
+    "observed_verdict": "CI spans zero -> NATIVE SUFFICES (wrapper does not beat best single predictor)",
+    "AUDIT_NOTE": "point estimate from the AURC table is -0.002201 (D better) while the bootstrap mean is +0.001869 (D worse). ~40 standard errors of the bootstrap mean apart, so not Monte Carlo noise. Cluster-bootstrap bias was tested on synthetic grouped data and REJECTED (bias -0.00011 on a -0.013 effect). Stable-sort tie-breaking on BLOSUM62's ~20 distinct values accounts for only ~0.001. Cause unresolved; conclusion unaffected since both readings span zero. Recompute with tie-aware AURC before publishing the number."
+  },
+  "selective_risk@cov": {
+    "D_0.80": 0.3997188757182941,
+    "D_0.50": 0.35125920564344715,
+    "bestsingle_0.80": 0.4052839157776066,
+    "bestsingle_0.50": 0.3505612426613357
+  },
+  "coverage@risk<=0.25": {"D": 0.11923407787612145, "bestsingle": 0.12136530946660329},
+  "permutation_null_D": {
+    "observed_gain": 0.08404622225369035,
+    "null_mean": -0.0018488624649734746,
+    "p_value": 0.0,
+    "observed_verdict": "null_mean ~ 0 and p = 0 -> abstention signal is real, not artifact"
+  },
+  "ECE_D": 0.008938537871207344,
+  "note": "Predictors are download-free baselines (Grantham/BLOSUM62/hydropathy), NOT AlphaMissense. This validates the battery mechanics on real ProteinGym DMS labels."
+}
