@@ -141,11 +141,35 @@ The `interpretation` field is static boilerplate describing the *condition*, not
 observed result — which is positive with a CI spanning zero. The prose reads it correctly,
 but a reviewer skimming the JSON would conclude the opposite. Make it a computed verdict.
 
+### 3. `selective.py` will break on scikit-learn 1.14
+
+`group_oof_logit` calls `LogisticRegression(max_iter=2000, C=1.0)`. As of sklearn 1.10 this
+emits:
+
+```
+FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14.
+Use alpha instead. Note that setting alpha=1/C gives the same results.
+```
+
+Colab tracks sklearn closely, so this becomes a hard failure on upgrade. Fix: drop the
+argument (1.0 is the default) or pass `alpha=1.0`. Flagged rather than patched, since
+`selective.py` is kept verbatim as the version that produced `pg_battery.json`.
+
+## Verification performed
+
+Every function in `selective.py` was executed on synthetic grouped data. All behave
+correctly, including the invariant that a random scorer's AURC equals the base adverse rate
+(0.4240 vs 0.4286) and that `group_oof_logit` leaves no row uncovered (0 NaNs). The
+`permutation_aurc_gain` within-group shuffle is correct: its `np.lexsort((keys, groups))`
+scatter yields a null mean of −0.0003 against an observed gain of 0.134.
+
 ## Files
 
 | File | Status |
 |---|---|
+| `LISM_Test_Protocol_DeepMind.md` | Author's protocol, with three **[Audit amendment]** blocks applied in place and a new §7 on keeping claims separate |
+| `selective.py` | Battery library, **verbatim** as it produced `pg_battery.json`. Functions verified; see the sklearn 1.14 note above |
+| `selective_fixed.py` | Drop-in replacement for `aurc` and `cluster_bootstrap_aurc_diff` — tie-aware, with a point-vs-CI consistency assertion |
 | `LISM_selective_abstention_audit.ipynb` | 16 cells; valid under IPython transformation (`!pip` magics in cells 1 and 7 parse correctly in Colab) |
-| `SUPERSEDED_LISM_Audit_Memo.md` | **Do not circulate** — see above |
-| `LISM_Test_Protocol_DeepMind.md` | To be added; needs the §2.1 correction above |
-| `selective.py` | To be added; battery library, reviewed and sound |
+| `pg_battery.json` | Offline validation results, with the audit note on the sign discrepancy |
+| `SUPERSEDED_LISM_Audit_Memo.md` | **Do not circulate** — see top of this file |
