@@ -103,5 +103,15 @@ def main():
     return 0
 
 
+def test_clinvar_gate_reproduces():
+    """pytest entry point.
+
+    reproduce_all.sh invokes suites as `python3 -m pytest -q <file>`, so a module
+    with only a main() is collected with zero tests and pytest exits 5. This
+    wrapper makes the suite visible to pytest while keeping direct execution
+    (`python3 test_clinvar_gate.py`) working unchanged."""
+    assert main() == 0
+
+
 if __name__ == "__main__":
     sys.exit(main())
