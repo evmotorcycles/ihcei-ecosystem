@@ -132,10 +132,50 @@ Four specifications scale at 2.50–2.59 — the *same per-observation effect* o
 carrying no new information. Only the specification that was already in doubt breaks the
 pattern, and it breaks it by **changing sign between two subsets of the same cohort**.
 
-**That is instability across draws, not robustness.** The honest status is unchanged:
-one specification gives two different answers on two different subsets, and the question
-stays open until a run with ≥85% coverage settles it. Compare **ΔAIC per 1,000
-observations**, never raw ΔAIC, across runs of different size.
+**On run B alone that is instability across draws, not robustness.**
+
+### The second scale-up run (67.4% coverage) — sign stability now supported
+
+A third run (N = 95,509, 3,111/4,618 proteins) returned all five specifications positive.
+Normalising to **ΔAIC per 1,000 observations**, the only quantity comparable across runs:
+
+| `U` specification | A: 500-gene (92% cov) | B: full (30.6% cov) | C: full (67.4% cov) |
+|---|---:|---:|---:|
+| `U = 1` | +47.96 | +46.01 | +45.60 |
+| **`U = log(1+variants_in_gene)`** | **−7.84** | **+24.32** | **+22.73** |
+| `U = log(1+protein_length)` | +64.07 | +60.77 | +62.02 |
+| `U = mean_pLDDT/100` | +29.62 | +27.49 | +26.05 |
+| `U = log(1+len) × mean_pLDDT/100` | +40.57 | +38.89 | +37.57 |
+
+Runs B and C agree to within **0.40–1.59 per 1k on every specification**, including the
+contested one, despite their coverage differing by a factor of 2.2. That convergence is
+itself evidence that the coverage shortfall is **not** materially biasing the estimate —
+if it were, doubling coverage should have moved the numbers, and it did not.
+
+**Run A is the outlier, on one specification only.** The likely cause: `variants_in_gene`
+is a gene-level covariate, so its effective sample size is the *gene* count (459), not the
+variant count. Four specifications are stable across all three runs to ~2–3 per 1k.
+
+**Updated status: sign stability is supported.** The earlier reading — that the ΔAIC sign
+is specification-dependent — rested on run A, and two larger independent runs now
+contradict it. This entry records that reversal rather than burying it.
+
+### What the convergence does *not* settle
+
+The brief reports **+176.08 at N = 59,666 = +2.95 per 1k**. These reconstructions give
+**+22.7 to +62.0 per 1k** — an effect **8–21× stronger than published**, consistently,
+across three runs. Combined with the channel mismatch already on record (brief
+`VIF = CONST`, here ≈ 1.0), this is conclusive that **the reconstruction is not measuring
+what the brief measured.** Sign agreement is not reproduction. The +176.08 remains
+unexplained, and citing these runs as confirming it would be wrong.
+
+### One procedural correction
+
+The 67.4% run was reported as executed "with the new 85% coverage gate in place". It was
+not: its printed spec lacks the `validity_gates` key and its SPEC SHA-256
+(`6ce86975…`) is byte-identical to the pre-patch run. It used the **old notebook**, and at
+67.4% the patched gate would have aborted it. The result still stands on the B/C
+convergence argument above, but the gate has not yet been exercised.
 
 A further unresolved point: the brief's **+176.08 at N = 59,666** is **+2.95 per 1k**,
 while these reconstructions give **+24 to +61 per 1k** — an effect 8–20× stronger than

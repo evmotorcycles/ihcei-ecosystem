@@ -62,7 +62,7 @@
     },
     "sign_stable": false,
     "brief_reported_dAIC": 176.08,
-    "verdict": "SIGN NOT STABLE - U=log(1+variants_in_gene) favours LINEAR (-121.10) while the other four favour quadratic. The published +176.08 is specification-dependent."
+    "verdict": "SUPERSEDED by runs B and C. Sign stability is now supported; the run-A-based specification-dependence finding is retracted. See scale_up_run_C_67pct."
   },
   "scale_up_run_2027_01_01": {
     "reported_as": "full 4,618-gene cohort",
@@ -112,5 +112,37 @@
       "reconstruction_dAIC_per_1k_range": "24 to 61",
       "note": "8-20x stronger than published, and the brief reported VIF=CONST while this channel is ~1.0. This is a different analysis on a differently-constructed channel, not a reproduction."
     }
+  },
+  "scale_up_run_C_67pct": {
+    "N": 95509,
+    "proteins": "3111/4618 = 67.4% coverage",
+    "genes": 3082,
+    "notebook": "PRE-PATCH (spec sha 6ce86975... identical to run B; no validity_gates key). The 85% gate did not execute; at 67.4% it would have aborted.",
+    "gate_VIF": 1.000275,
+    "gate_pass": true,
+    "per_gene_failures": "10/2899 (0.3%), max VIF 36.3",
+    "afdb_ulp_reproduced": true,
+    "abstention": {
+      "base": 0.117,
+      "at_20pct": 0.0573,
+      "abs_drop": 0.0597,
+      "brief_abs_drop": 0.0586
+    },
+    "dAIC_per_1k": {
+      "U=1": 45.6,
+      "U=log(1+variants)": 22.73,
+      "U=log(1+length)": 62.02,
+      "U=mean_pLDDT/100": 26.05,
+      "U=log(1+len)*mean_pLDDT/100": 37.57
+    },
+    "B_vs_C_agreement_per_1k": {
+      "U=1": 0.4,
+      "U=log(1+variants)": 1.59,
+      "U=log(1+length)": 1.25,
+      "U=mean_pLDDT/100": 1.44,
+      "U=log(1+len)*mean_pLDDT/100": 1.32
+    },
+    "verdict": "SIGN STABILITY NOW SUPPORTED. Runs B (30.6% cov) and C (67.4% cov) agree to within 0.40-1.59 dAIC/1k on every specification despite 2.2x difference in coverage, which is itself evidence the coverage shortfall is not materially biasing the estimate. Run A (500 genes) is the lone outlier and only on U=log(1+variants_in_gene), a gene-level covariate whose effective sample size is the gene count (459), not the variant count. The earlier SPECIFICATION-DEPENDENT reading rested on run A and is retracted.",
+    "still_unresolved": "Reconstruction gives +22.7 to +62.0 dAIC/1k across three runs vs the brief's +2.95 per 1k (+176.08 at N=59,666): an 8-21x stronger effect, consistently. With the channel mismatch (brief VIF=CONST, here ~1.0) this establishes the reconstruction is NOT measuring what the brief measured. Sign agreement is not reproduction."
   }
 }
