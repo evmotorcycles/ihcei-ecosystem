@@ -12,5 +12,6 @@
   "notebook_sha256": "673ecdb8be1aa16bbab343102ddcf84a0ba95b7d60453472f99b1c05e43ae48a",
   "notebook_builder_sha256": "d6b908ab8ac285e8edec65ff7e2909c1e09d0945babcc94f5e71b63bfd53a8e4",
   "results_spec_curve_sha256": "68aac272c928426881cf0c383b241e6943080cb36af74166ea9defabe45c3ca1",
-  "results_forensic_sha256": "80498ba65a48a67f23d24d458a89e07827ebf4342ebdd384afc7f55ac334b5be"
+  "results_forensic_sha256": "80498ba65a48a67f23d24d458a89e07827ebf4342ebdd384afc7f55ac334b5be",
+  "audit_memo_sha256": "a2a139a181cf033c830b1f3b2c1db650442a4bc661dcb78d421f70cdc880df63"
 }
