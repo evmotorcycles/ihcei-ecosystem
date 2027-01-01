@@ -98,14 +98,53 @@ one, the notebook runs a pre-declared specification curve over five candidates:
 | `U = mean_pLDDT/100` | **+457.83** | quadratic |
 | `U = log(1+len) × mean_pLDDT/100` | **+627.06** | quadratic |
 
-**The sign is not stable.** Four specifications favour quadratic, one favours linear, and
-none lands near the published **+176.08** — the magnitude ranges over an order of
-magnitude depending on a term that was never stated.
+**On this draw the sign is not stable.** Four specifications favour quadratic, one
+favours linear, and none lands near the published **+176.08**.
 
-By the pre-declared decision rule this is a finding, not a null: **the published ΔAIC is
-specification-dependent and cannot be reported until `U` is pinned down.** It is not
-evidence against quadratic coupling either — it is evidence that the question is
-currently undetermined by the artifacts.
+### The 2027-01-01 scale-up run — why it is not yet a confirmation
+
+A subsequent run over all 4,618 genes returned all five specifications positive
+(+1013.88 to +2533.29) and was read as confirming robustness. Three problems block that
+reading, and they are recorded here rather than resolved away.
+
+**(a) It was not the full cohort — it was 30.6% of it.** The run fetched
+**1,413 of 4,618** proteins. Probing the missing accessions directly: **39/40 succeed at
+concurrency 1** and **56/60 at concurrency 8** (the 4 failures there being genuine 404s —
+about 6–7% of proteins have no AlphaMissense file). The loss was **EMBL-EBI throttling at
+16 workers**, not absence. The data is there; the run dropped it.
+
+**(b) The retained subset is compositionally shifted**, so it is not a smaller random
+sample: pathogenic fraction **0.483 → 0.414**, variants per gene **33.7 → 29.8**. Larger,
+variant-rich proteins have larger files and drop out preferentially under throttling.
+
+**(c) ΔAIC scales with N, so the larger numbers are not stronger evidence.** Against an
+N ratio of 2.70 between the two runs:
+
+| `U` specification | 500-gene | scale-up | ratio |
+|---|---:|---:|---:|
+| `U = 1` | +741.28 | +1917.90 | 2.59 |
+| `U = log(1+protein_length)` | +990.23 | +2533.29 | 2.56 |
+| `U = mean_pLDDT/100` | +457.83 | +1146.02 | 2.50 |
+| `U = log(1+len) × mean_pLDDT/100` | +627.06 | +1621.24 | 2.59 |
+| **`U = log(1+variants_in_gene)`** | **−121.10** | **+1013.88** | **−8.37** |
+
+Four specifications scale at 2.50–2.59 — the *same per-observation effect* on more data,
+carrying no new information. Only the specification that was already in doubt breaks the
+pattern, and it breaks it by **changing sign between two subsets of the same cohort**.
+
+**That is instability across draws, not robustness.** The honest status is unchanged:
+one specification gives two different answers on two different subsets, and the question
+stays open until a run with ≥85% coverage settles it. Compare **ΔAIC per 1,000
+observations**, never raw ΔAIC, across runs of different size.
+
+A further unresolved point: the brief's **+176.08 at N = 59,666** is **+2.95 per 1k**,
+while these reconstructions give **+24 to +61 per 1k** — an effect 8–20× stronger than
+published. Combined with the channel difference (brief `VIF = CONST`, here ≈ 1.0), this
+reconstruction is **not** reproducing the brief's ClinVar analysis; it is a different
+analysis on a differently-constructed channel, and should not be cited as confirming it.
+
+The notebook now enforces `WORKERS = 6` and a hard **85% coverage gate** that aborts
+rather than reporting a partial fetch as a full-cohort result.
 
 ## What this does and does not license
 

@@ -63,5 +63,54 @@
     "sign_stable": false,
     "brief_reported_dAIC": 176.08,
     "verdict": "SIGN NOT STABLE - U=log(1+variants_in_gene) favours LINEAR (-121.10) while the other four favour quadratic. The published +176.08 is specification-dependent."
+  },
+  "scale_up_run_2027_01_01": {
+    "reported_as": "full 4,618-gene cohort",
+    "actually": "1,413/4,618 proteins = 30.6% coverage",
+    "cause": "EMBL-EBI throttling at WORKERS=16; probe shows 39/40 succeed at concurrency 1, 56/60 at concurrency 8 (4 genuine 404s)",
+    "composition_shift": {
+      "pathogenic_fraction": {
+        "500_gene": 0.4834,
+        "scale_up": 0.4144
+      },
+      "variants_per_gene": {
+        "500_gene": 33.7,
+        "scale_up": 29.8
+      }
+    },
+    "N": 41687,
+    "gate_VIF": 1.000548,
+    "gate_pass": true,
+    "per_gene_failures": "3/1305",
+    "afdb_ulp_reproduced": true,
+    "abstention": {
+      "base": 0.1227,
+      "at_20pct": 0.0624,
+      "abs_drop": 0.0603,
+      "brief_abs_drop": 0.0586
+    },
+    "dAIC": {
+      "U=1": 1917.9,
+      "U=log(1+variants)": 1013.88,
+      "U=log(1+length)": 2533.29,
+      "U=mean_pLDDT/100": 1146.02,
+      "U=log(1+len)*mean_pLDDT/100": 1621.24
+    },
+    "dAIC_scaling_vs_500_gene": {
+      "N_ratio": 2.697,
+      "observed_ratios": {
+        "U=1": 2.59,
+        "U=log(1+length)": 2.56,
+        "U=mean_pLDDT/100": 2.5,
+        "U=log(1+len)*mean_pLDDT/100": 2.59,
+        "U=log(1+variants)": -8.37
+      }
+    },
+    "verdict": "NOT a confirmation. Four specs scale at 2.50-2.59 vs N ratio 2.70 = same per-observation effect, no new information. The one contested spec changed SIGN between two subsets of the same cohort (-121.10 -> +1013.88): instability across draws, not robustness. Coverage 30.6% with shifted composition means this is not a full-cohort result. Unresolved pending a run at >=85% coverage.",
+    "brief_comparison": {
+      "brief_dAIC_per_1k": 2.95,
+      "reconstruction_dAIC_per_1k_range": "24 to 61",
+      "note": "8-20x stronger than published, and the brief reported VIF=CONST while this channel is ~1.0. This is a different analysis on a differently-constructed channel, not a reproduction."
+    }
   }
 }

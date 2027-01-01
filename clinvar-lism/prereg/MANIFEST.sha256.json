@@ -9,7 +9,7 @@
   "clinvar_release": "2026-12-28T23:55:59Z",
   "afdb_version": 6,
   "afdb_provider": "GDM",
-  "notebook_sha256": "f0f4a55ebdc109288181ba4092af6f1cc7625fdd0c0aa3c06935da312bff0046",
-  "notebook_builder_sha256": "4b136bc700e4c00fc3469d513d03096a8dda200909681dd8a61f3a2c59fd2339",
-  "results_spec_curve_sha256": "b4dc5207ceafc6bd9429b471286f5728362b4635574544e1e6d37f32acfceae6"
+  "notebook_sha256": "673ecdb8be1aa16bbab343102ddcf84a0ba95b7d60453472f99b1c05e43ae48a",
+  "notebook_builder_sha256": "d6b908ab8ac285e8edec65ff7e2909c1e09d0945babcc94f5e71b63bfd53a8e4",
+  "results_spec_curve_sha256": "609272f30d1784ceeee74fdb60656289c72130e8d8b5f9c432f98bea0d853620"
 }

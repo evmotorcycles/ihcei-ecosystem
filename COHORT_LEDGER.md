@@ -21,7 +21,7 @@ bash reproduce_all.sh          # 57/57 ALL GREEN
 | **GitHub τ_v union** | ✅ **REAL** (underpowered) | **N = 33** (9 failed); median τ_v **45.4 d** vs **4.3 d** |
 | **AlphaMissense × ClinVar — channel gate** | ✅ **REAL — `CONST` refuted** | ClinVar 2026-12-28, 15,456 variants / 459 genes; **VIF = 1.0001**, 0/432 genes fail |
 | **AlphaMissense × ClinVar — abstention 9.26%→3.40%** | ✅ **REAL — reproduces** | `fail` = AM/ClinVar disagreement; absolute drop **+0.0571** vs published **+0.0586** |
-| **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **SPECIFICATION-DEPENDENT** | `U` undefined; 5-spec curve spans **−121 to +990**, sign flips; published value unreportable |
+| **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **UNRESOLVED** | `U` undefined; `U=log(1+variants)` gives **−121** on one subset, **+1014** on another — sign flips *across draws*. Scale-up run was 30.6% coverage, not full cohort |
 | **AFDB v6 live pipeline** | ✅ **REAL — reproduced to 1 ULP** | r, r², VIF of the published manifest reproduced exactly from live EMBL-EBI data |
 | **Knowledge 793** | 🔶 **SIMULATION** (retracted) | fixture declares `synthetic: true`, seed 20260720 |
 | **Digital swarm** | 🔶 **SIMULATION** | source self-declares "simulates the swarm", 500 nodes, fixed seed |

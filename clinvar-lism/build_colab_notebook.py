@@ -33,11 +33,19 @@ this notebook tests those and no output should be read as bearing on them.
 
 ## Two things that will break a naive re-implementation
 
-1. **The EMBL-EBI file CDN returns HTTP 403 without a browser `User-Agent`.** The JSON API
-   works fine; `/files/*.csv` does not. Every fetch below sets a UA.
-2. **`fail` in the brief is predictor *error*, not pathogenicity.** ClinVar is ~48%
+1. **The EMBL-EBI file CDN may return HTTP 403 without a browser `User-Agent`.** The JSON
+   API works fine; `/files/*.csv` may not. This is *IP- and region-dependent* — some hosts
+   (including some Colab ranges) are served without it. Every fetch below sets a UA anyway;
+   the probe cell reports what your host actually gets.
+2. **EBI throttles concurrency.** At 16 workers a full-cohort run retained only **30.6%**
+   of proteins, silently. `WORKERS` is capped at 6 and a hard coverage gate now aborts the
+   run below 85% rather than reporting a partial cohort as a full one.
+3. **`fail` in the brief is predictor *error*, not pathogenicity.** ClinVar is ~48%
    pathogenic; the brief's base failure rate is 9.26%. That is AlphaMissense disagreeing
    with ClinVar. Test C reconstructs it on that reading.
+4. **ΔAIC scales linearly with N.** A bigger ΔAIC on a bigger cohort is the *same*
+   per-observation effect, not stronger evidence. Test D reports ΔAIC per 1,000
+   observations so runs of different size can be compared at all.
 
 ## What this notebook will refuse to do
 
@@ -59,7 +67,8 @@ MIN_VARIANTS_PER_GENE = 10
 VIF_THRESHOLD         = 5.0
 AM_THRESHOLD          = 0.5    # AlphaMissense pathogenic call threshold (Test C)
 ABSTAIN_FRACTION      = 0.20   # abstain on the least-confident 20% (Test C)
-WORKERS               = 16
+WORKERS               = 6      # >8 triggers EMBL-EBI throttling; 16 lost 69% of the cohort
+MIN_COVERAGE          = 0.85   # HARD GATE: refuse to report results below this fetch coverage
 CACHE                 = "/content/afdb_cache"
 
 PREREG = {
@@ -100,6 +109,14 @@ PREREG = {
   "decision_rule_A": {"PASS": "brief's CONST is an operationalization artifact; row repairable "
                               "but NOT reinstated (dAIC still needs U)",
                       "FAIL": "collapse is structural; row withdrawn permanently"},
+  "validity_gates": {
+    "fetch_coverage": f"ABORT if fetched/fetchable < {MIN_COVERAGE}. A 2027-01-01 full-cohort run "
+                      "at WORKERS=16 retained only 30.6% of proteins to EBI throttling, and the "
+                      "retained subset was compositionally shifted (pathogenic fraction 0.483 -> "
+                      "0.414, variants/gene 33.7 -> 29.8). Partial coverage is NOT a smaller "
+                      "random sample and must not be reported as a full-cohort result.",
+    "dAIC_comparability": "dAIC scales linearly with N, so magnitudes from runs of different size "
+                          "are NOT comparable. dAIC per 1,000 observations is reported alongside."},
 }
 
 import json, hashlib
@@ -217,28 +234,60 @@ cells.append(code(r'''
 BASE = "https://alphafold.ebi.ac.uk/files/AF-%s-F1-%s"
 
 def fetch_one(acc):
+    """Returns (acc, status) where status is 'ok', 'absent' (real 404) or 'failed'
+    (throttled/transient -- retryable). Distinguishing these matters: 'absent' is a
+    genuine ~6-7% of proteins with no AlphaMissense file, 'failed' is recoverable."""
     am_p = f"{CACHE}/am_{acc}.csv"; pl_p = f"{CACHE}/pl_{acc}.json"
     try:
         for path, suffix in ((am_p, "aa-substitutions.csv"), (pl_p, "confidence_v6.json")):
             if os.path.exists(path) and os.path.getsize(path) > 0:
                 continue
             r = SESSION.get(BASE % (acc, suffix), timeout=120)
+            if r.status_code == 404:
+                return acc, "absent"
             if r.status_code != 200:
-                return acc, False
+                return acc, "failed"
             with open(path, "wb") as fh:
                 fh.write(r.content)
-        return acc, True
+        return acc, "ok"
     except Exception:
-        return acc, False
+        return acc, "failed"
+
+def fetch_all(accs, label):
+    ok, absent, failed = set(), set(), set()
+    t0 = time.time()
+    with cf.ThreadPoolExecutor(WORKERS) as ex:
+        for i, (acc, st) in enumerate(ex.map(fetch_one, accs), 1):
+            (ok if st == "ok" else absent if st == "absent" else failed).add(acc)
+            if i % 250 == 0 or i == len(accs):
+                print(f"  [{label}] {i}/{len(accs)}  ok={len(ok)} absent={len(absent)} "
+                      f"failed={len(failed)}  {time.time()-t0:.0f}s", flush=True)
+    return ok, absent, failed
 
 accs = [g2a[g] for g in genes]
-ok = set(); t0 = time.time()
-with cf.ThreadPoolExecutor(WORKERS) as ex:
-    for i, (acc, good) in enumerate(ex.map(fetch_one, accs), 1):
-        if good: ok.add(acc)
-        if i % 250 == 0 or i == len(accs):
-            print(f"  {i}/{len(accs)}  ok={len(ok)}  {time.time()-t0:.0f}s", flush=True)
-print(f"\nfetched {len(ok)}/{len(accs)} proteins in {time.time()-t0:.0f}s")
+ok, absent, failed = fetch_all(accs, "pass 1")
+
+for attempt in (2, 3):                      # recover throttled fetches
+    if not failed:
+        break
+    print(f"\nretrying {len(failed)} throttled fetches (pass {attempt})...")
+    time.sleep(20)
+    r_ok, r_absent, failed = fetch_all(sorted(failed), f"pass {attempt}")
+    ok |= r_ok; absent |= r_absent
+
+fetchable = len(accs) - len(absent)
+coverage = len(ok) / fetchable if fetchable else 0.0
+print(f"\nok={len(ok)}  absent(404)={len(absent)}  still-failed={len(failed)}")
+print(f"coverage = {len(ok)}/{fetchable} fetchable = {coverage:.3f}  (gate: >= {MIN_COVERAGE})")
+
+if coverage < MIN_COVERAGE:
+    raise SystemExit(
+        f"\nABORTED BY VALIDITY GATE: coverage {coverage:.1%} < {MIN_COVERAGE:.0%}.\n"
+        f"Partial coverage is not a smaller random sample -- EBI throttling drops larger\n"
+        f"proteins preferentially, which shifts cohort composition. Lower WORKERS (currently\n"
+        f"{WORKERS}) and re-run; the cache makes the retry cheap. Do NOT report results from\n"
+        f"a partial fetch as a full-cohort finding.")
+print("coverage gate PASSED")
 '''))
 
 cells.append(md("## 5 · Build the matched cohort"))
@@ -408,22 +457,36 @@ U_SPECS = {
     "U = log(1+len) * mean_pLDDT/100":      np.log1p(plen) * mpl / 100.0,
 }
 
-print(f"{'U specification':34s}{'AIC_lin':>11s}{'AIC_quad':>11s}{'dAIC(l-q)':>11s}   verdict")
-print("-" * 80)
+N = len(D)
+print(f"N = {N:,}    (dAIC scales with N, so dAIC/1k is the comparable quantity across runs)")
+print(f"{'U specification':34s}{'AIC_lin':>11s}{'AIC_quad':>11s}{'dAIC':>10s}{'dAIC/1k':>10s}  verdict")
+print("-" * 88)
 signs, results = [], {}
 for name, U in U_SPECS.items():
     al, aq = aic(U * D, E), aic(U * D ** 2, E)
     d = al - aq                      # brief's convention: positive favours quadratic
-    signs.append(np.sign(d)); results[name] = {"aic_lin": al, "aic_quad": aq, "dAIC_lin_minus_quad": d}
-    print(f"{name:34s}{al:>11.2f}{aq:>11.2f}{d:>+11.2f}   {'QUADRATIC' if d>0 else 'LINEAR'} favoured")
+    per_k = d / N * 1000
+    signs.append(np.sign(d))
+    results[name] = {"aic_lin": al, "aic_quad": aq, "dAIC_lin_minus_quad": d, "dAIC_per_1k": per_k}
+    print(f"{name:34s}{al:>11.2f}{aq:>11.2f}{d:>+10.2f}{per_k:>+10.2f}  "
+          f"{'QUADRATIC' if d>0 else 'LINEAR'}")
 
 stable = len(set(signs)) == 1
-print("-" * 80)
-print(f"brief reported: dAIC = +176.08  (QUADRATIC favoured)")
-print(f"\nSIGN STABLE ACROSS ALL FIVE SPECIFICATIONS: {stable}")
-print("  -> conclusion survives U being undefined" if stable else
-      "  -> FINDING: the published value is specification-dependent.\n"
-      "     +176.08 cannot be reported until U is specified; the sign itself moves with U.")
+spread = max(r["dAIC_per_1k"] for r in results.values()) - min(r["dAIC_per_1k"] for r in results.values())
+print("-" * 88)
+print(f"brief reported: dAIC = +176.08 at N = 59,666  ->  dAIC/1k = {176.08/59666*1000:+.2f}")
+print(f"this run spread across U: {spread:.2f} dAIC/1k")
+print(f"\nSIGN STABLE ACROSS ALL FIVE SPECIFICATIONS (this run): {stable}")
+if stable:
+    print("  -> within THIS cohort the sign survives U being undefined.")
+    print("  -> this is NOT yet robustness: sign stability within one draw is not stability")
+    print("     across draws. A 2027-01-01 partial run (30.6% coverage, N=41,687) had all five")
+    print("     positive, while a 500-gene run (N=15,456) had U=log(1+variants) NEGATIVE.")
+    print("     Two subsets, two answers for that specification -> still unresolved.")
+else:
+    print("  -> FINDING: the published value is specification-dependent.")
+    print("     +176.08 cannot be reported until U is specified; the sign itself moves with U.")
+print("\nNote: compare dAIC/1k, never raw dAIC, when contrasting runs of different N.")
 '''))
 
 cells.append(md("## 6 · Export results with full-length digests"))
