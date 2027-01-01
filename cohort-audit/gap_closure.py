@@ -97,9 +97,24 @@ def yeast():
     gate("Y4_published_047_is_an_artifact", (cv_quad >= 0.55) and (converged is False),
          f"single-term quadratic CV AUC = {cv_quad:.4f} (ABOVE chance, not 0.47); "
          f"multivariate U+D+D^2 converged={converged}, in-sample AUC={ins:.4f}")
+    import statsmodels, scipy
     return {"N": len(rows), "n_essential": n_ess, "vif": round(vif, 4),
             "cv_auc_linear": round(cv_lin, 4), "cv_auc_quadratic": round(cv_quad, 4),
-            "multivariate_converged": converged, "multivariate_insample_auc": round(ins, 4)}
+            "multivariate_converged": converged, "multivariate_insample_auc": round(ins, 4),
+            # RECORDED, NOT ASSERTED. This is the in-sample AUC of an explicitly
+            # NON-CONVERGED fit, i.e. wherever Newton stopped at maxiter -- a landing
+            # point that moves with library versions (~0.49 on 2026-07-10, 0.7237 on
+            # 2027-01-01 under statsmodels 0.15). The pre-registered Y4 condition does
+            # not reference it; see prereg/gapclosure_prereg.json, which requires
+            # "single-term quadratic CV AUC >= 0.55 ... AND the multivariate U+D+D^2
+            # logit reports converged == False". Those two ARE asserted, above and in
+            # the test. Solver provenance is recorded so any future move is explicable.
+            "multivariate_insample_auc_status": "recorded_not_asserted_nonconverged",
+            "multivariate_solver": {"method": "newton (statsmodels Logit default)",
+                                    "maxiter": 100,
+                                    "statsmodels": statsmodels.__version__,
+                                    "scipy": scipy.__version__,
+                                    "numpy": np.__version__}}
 
 
 # ---------------------------------------------------------------- github
