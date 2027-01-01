@@ -19,12 +19,20 @@ bash reproduce_all.sh          # 57/57 ALL GREEN
 | **Yeast 4825 — outcome coupling** | ✅ **REAL — gap CLOSED** | 1,055 essential ORFs; **CV AUC linear 0.666 > quadratic 0.591** |
 | **GitHub 992** | ⛔ **STILL A GAP** | rows never committed; largest labelled artifact = **22 rows** |
 | **GitHub τ_v union** | ✅ **REAL** (underpowered) | **N = 33** (9 failed); median τ_v **45.4 d** vs **4.3 d** |
+| **AlphaMissense × ClinVar — channel gate** | ✅ **REAL — `CONST` refuted** | ClinVar 2026-12-28, 15,456 variants / 459 genes; **VIF = 1.0001**, 0/432 genes fail |
+| **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **UNREPRODUCIBLE** | capacity term `U` undefined in every supplied artifact; no substitute fit offered |
+| **AFDB v6 live pipeline** | ✅ **REAL — reproduced to 1 ULP** | r, r², VIF of the published manifest reproduced exactly from live EMBL-EBI data |
 | **Knowledge 793** | 🔶 **SIMULATION** (retracted) | fixture declares `synthetic: true`, seed 20260720 |
 | **Digital swarm** | 🔶 **SIMULATION** | source self-declares "simulates the swarm", 500 nodes, fixed seed |
 
-**Two claims are backed by real committed data. One gap remains genuinely open. Two
-"cohorts" are simulations and are labelled as such — they contribute zero real-world
-evidence.**
+**Four claims are backed by real committed data. Two gaps remain genuinely open — the
+GitHub 992 rows, and the ClinVar ΔAIC, which cannot be reproduced by anyone until `U`
+is specified. Two "cohorts" are simulations and are labelled as such — they contribute
+zero real-world evidence.**
+
+The ClinVar gate re-run ([`clinvar-lism/`](clinvar-lism/)) removes the disqualification
+from that row without reinstating its number: the channel is intact, the fit is still
+unreproducible.
 
 ---
 

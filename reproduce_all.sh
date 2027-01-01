@@ -105,6 +105,7 @@ run "physics: 3D coordinate emergence"   py physics-agency/test_telemetric_3d.py
 run "physics: pre-registered locked run" py physics-agency/prereg/test_prereg.py
 run "physics: LMD spacetime-verdict-matrix (pre-registered)" py physics-agency/lmd/test_lmd.py
 run "physics: LMD vs 4 emergent-spacetime theories (honest)" py physics-agency/lmd/comparison/test_comparison.py
+run "clinvar-lism: channel-intact VIF gate on AlphaMissense x ClinVar (pre-registered; brief's CONST refuted)" py clinvar-lism/test_clinvar_gate.py
 
 echo
 echo "========================================================================"

@@ -1,0 +1,18 @@
+{
+  "test": "LISM channel-intact (VIF) gate, reconstructed ClinVar cohort",
+  "clinvar_release": "2026-12-28",
+  "genes_sampled": 500,
+  "genes_contributing": 459,
+  "variants_matched": 15456,
+  "pathogenic_fraction": 0.4834368530020704,
+  "r": -0.010606583874639884,
+  "r2": 0.00011249962148977082,
+  "VIF": 1.0001125122790786,
+  "sd_D_enc": 0.23809406311766604,
+  "sd_D_dec": 0.25670441258493215,
+  "gate_pass": true,
+  "brief_reported_VIF": "CONST",
+  "per_gene_median_VIF": 1.0536777282254564,
+  "per_gene_fail_fraction": 0.0,
+  "dAIC_refit": "NOT ATTEMPTED - U undefined in all supplied artifacts"
+}

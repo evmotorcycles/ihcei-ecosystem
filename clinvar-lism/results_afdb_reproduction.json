@@ -1,0 +1,19 @@
+{
+  "test": "LISM channel-intact (VIF) gate, live AFDB v6 reconstruction",
+  "N": 80408,
+  "groups": [
+    "BRAF",
+    "BRCA1",
+    "EGFR",
+    "TP53"
+  ],
+  "D_enc": "abs(am_pathogenicity-0.5)*2 (AlphaMissense)",
+  "D_dec": "pLDDT/100 (AlphaFold structure module)",
+  "r": 0.24379173637873397,
+  "r2": 0.05943441072655812,
+  "VIF": 1.0631900756357346,
+  "sd_D_enc": 0.2769343604567578,
+  "sd_D_dec": 0.292115316546926,
+  "gate_pass": true,
+  "brief_reported_VIF": "CONST"
+}

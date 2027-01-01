@@ -1,0 +1,12 @@
+{
+  "spec_sha256": "42ec3321eb232f78ab1ba666212add5dc33a7edf190fe635dec8732201e03fc3",
+  "fixture_sha256": "a0cf88c9f98a7b4ba33081578be61211b5802fc4ead1ce761312744a19bc29ce",
+  "sample_sha256": "f7bd514ba76c6ce90bd1892c8816ea2f7e81936a546e3e2fcef3fa236f6f867e",
+  "verifier_sha256": "07236a67b80a2bf53495adc1c6e403605090608dc611a018557e2314116cb936",
+  "results_gate_sha256": "8fb94716e8c61eaf8e605acb53f1027351920817e5ee3cb5f8302638d8d22699",
+  "results_afdb_sha256": "f53d033fcdc6a0f41ab71312a9a8d31b1b74b2c260695780daf5c98ea7be9ac8",
+  "digest_algorithm": "SHA-256, full 64 hex characters (not truncated)",
+  "clinvar_release": "2026-12-28T23:55:59Z",
+  "afdb_version": 6,
+  "afdb_provider": "GDM"
+}
