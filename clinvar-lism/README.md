@@ -160,14 +160,60 @@ variant count. Four specifications are stable across all three runs to ~2–3 pe
 is specification-dependent — rested on run A, and two larger independent runs now
 contradict it. This entry records that reversal rather than burying it.
 
-### What the convergence does *not* settle
+### The 8–21× gap — resolved, and the resolution is the finding
 
-The brief reports **+176.08 at N = 59,666 = +2.95 per 1k**. These reconstructions give
-**+22.7 to +62.0 per 1k** — an effect **8–21× stronger than published**, consistently,
-across three runs. Combined with the channel mismatch already on record (brief
-`VIF = CONST`, here ≈ 1.0), this is conclusive that **the reconstruction is not measuring
-what the brief measured.** Sign agreement is not reproduction. The +176.08 remains
-unexplained, and citing these runs as confirming it would be wrong.
+The brief reports **+176.08 at N = 59,666 = +2.95 per 1k** while three reconstructions gave
+**+22.7 to +62.0 per 1k**. That gap is now explained.
+
+First, the brief's own numbers cohere: `ΔAIC = 2N(ll_lin − ll_quad) = 167.1` against its
+reported 176.08, consistent within 4-dp rounding. The discrepancy was in **our**
+reconstruction.
+
+Two clues identify the brief's construction. `VIF = CONST` means one hop had *literally
+zero variance* — `D_dec` was constant. And a 9.26% base failure rate cannot be
+pathogenicity prevalence (ClinVar is ~48% pathogenic), so the outcome is
+**AlphaMissense/ClinVar agreement** — calibration success. Scoring a grid against the
+brief's published fingerprint:
+
+| Construction | N | fail | AUC | ΔLL | ΔAIC/1k | vs brief |
+|---|---:|---:|---:|---:|---:|---:|
+| threshold 0.5, all variants | 15,456 | 0.1074 | 0.8232 | −0.0651 | +10.18 | 3.5× |
+| `am_class`, Amb = miss | 15,456 | 0.1376 | 0.8795 | −0.1468 | −16.48 | −5.6× |
+| **`am_class`, Amb excluded** | **14,555** | **0.0842** | **0.7940** | **−0.0406** | **+7.46** | **2.5×** |
+| **BRIEF** | 59,666 | 0.0926 | 0.8069 | −0.0595 | +2.95 | 1.0× |
+
+AUC matches to **1.6%** and the failure rate to **9%**. The gap narrows from **15.5× to
+2.5×**, the residual being cohort scale (459 vs 4,637 genes). Group-aware out-of-fold
+validation explains none of it: `GroupKFold(5)` by gene gives 0.005144 per observation
+against 0.005091 in-sample.
+
+### The finding: +176.08 is a single-hop number
+
+**With `D_dec` constant, the two-hop product is mathematically identical to a single-hop
+fit on `D_enc` alone.** Since `D = D_enc · c` and logistic features are standardised, the
+constant is absorbed. Verified numerically at c ∈ {1.0, 0.73, 0.5}: ΔAIC = **157.3839 in
+every case**, identical to 1e-6.
+
+The manuscript's *only* stated rationale for expecting quadratic over linear is two-hop
+compounding — that joint fidelity `D = D_enc · D_dec` punishes degradation super-linearly.
+A constant `D_dec` removes the second hop entirely. So **+176.08 cannot support or refute a
+two-hop coupling claim, whatever its sign or magnitude.** It measures the curvature of
+AlphaMissense call confidence against calibration success, which is a real quantity — just
+not the one it is cited for.
+
+This **vindicates the channel-intact gate for a deeper reason than originally given.** The
+row is not merely inconclusive because the channel collapsed; the published number is about
+a different quantity than the claim it supports.
+
+### Two distinct analyses, neither reproducing the other
+
+| | channel | outcome | ΔAIC/1k |
+|---|---|---|---:|
+| Brief | single-hop (`D_dec` const) | calibration success | +2.95 |
+| These runs | two-hop (VIF ≈ 1.0) | benign | +22.7 to +62.0 |
+
+Our runs are a valid two-hop test. They are **not** a reproduction of the brief's row and
+must not be cited as confirming or refuting +176.08.
 
 ### One procedural correction
 
