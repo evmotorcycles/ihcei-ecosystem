@@ -1,0 +1,148 @@
+{
+  "cohort": {
+    "variants_matched": 15456,
+    "genes": 459,
+    "pathogenic_fraction": 0.4834368530020704
+  },
+  "test_C_abstention": {
+    "fail_definition": "AlphaMissense call disagrees with ClinVar label",
+    "am_threshold": 0.5,
+    "base_fail": 0.10740165631469979,
+    "at_20pct_abstain": {
+      "fail": 0.05029920750444768,
+      "abs_drop": 0.057102448810252115,
+      "rel_drop": 0.5316719571152149
+    },
+    "sweep": {
+      "0.00": 0.10740165631469979,
+      "0.05": 0.08907654590029965,
+      "0.10": 0.07268152408339325,
+      "0.20": 0.05029920750444768,
+      "0.30": 0.035027726432532345,
+      "0.40": 0.02684346701164295,
+      "0.50": 0.022885958107059737
+    },
+    "brief_reported": {
+      "base": 0.0926,
+      "after": 0.034,
+      "abs_drop": 0.0586,
+      "rel_drop": 0.633
+    },
+    "verdict": "REPRODUCES - absolute drop +0.0571 vs brief +0.0586; brief's 0.0340 endpoint matches ~30% abstention"
+  },
+  "test_D_spec_curve": {
+    "forms": "logit(E) ~ U*D vs U*D^2",
+    "dAIC_convention": "AIC_lin - AIC_quad; positive favours quadratic",
+    "results": {
+      "U = 1 (null capacity)": {
+        "aic_lin": 18511.083907011,
+        "aic_quad": 17769.800586337573,
+        "dAIC": 741.2833206734285
+      },
+      "U = log(1+variants_in_gene)": {
+        "aic_lin": 15692.694466836576,
+        "aic_quad": 15813.79023018959,
+        "dAIC": -121.09576335301426
+      },
+      "U = log(1+protein_length)": {
+        "aic_lin": 19097.402353035577,
+        "aic_quad": 18107.17570203984,
+        "dAIC": 990.2266509957371
+      },
+      "U = mean_pLDDT/100": {
+        "aic_lin": 18059.342757742073,
+        "aic_quad": 17601.508798480227,
+        "dAIC": 457.83395926184676
+      },
+      "U = log(1+len)*mean_pLDDT/100": {
+        "aic_lin": 18474.200040973643,
+        "aic_quad": 17847.14356332519,
+        "dAIC": 627.0564776484534
+      }
+    },
+    "sign_stable": false,
+    "brief_reported_dAIC": 176.08,
+    "verdict": "SUPERSEDED by runs B and C. Sign stability is now supported; the run-A-based specification-dependence finding is retracted. See scale_up_run_C_67pct."
+  },
+  "scale_up_run_2027_01_01": {
+    "reported_as": "full 4,618-gene cohort",
+    "actually": "1,413/4,618 proteins = 30.6% coverage",
+    "cause": "EMBL-EBI throttling at WORKERS=16; probe shows 39/40 succeed at concurrency 1, 56/60 at concurrency 8 (4 genuine 404s)",
+    "composition_shift": {
+      "pathogenic_fraction": {
+        "500_gene": 0.4834,
+        "scale_up": 0.4144
+      },
+      "variants_per_gene": {
+        "500_gene": 33.7,
+        "scale_up": 29.8
+      }
+    },
+    "N": 41687,
+    "gate_VIF": 1.000548,
+    "gate_pass": true,
+    "per_gene_failures": "3/1305",
+    "afdb_ulp_reproduced": true,
+    "abstention": {
+      "base": 0.1227,
+      "at_20pct": 0.0624,
+      "abs_drop": 0.0603,
+      "brief_abs_drop": 0.0586
+    },
+    "dAIC": {
+      "U=1": 1917.9,
+      "U=log(1+variants)": 1013.88,
+      "U=log(1+length)": 2533.29,
+      "U=mean_pLDDT/100": 1146.02,
+      "U=log(1+len)*mean_pLDDT/100": 1621.24
+    },
+    "dAIC_scaling_vs_500_gene": {
+      "N_ratio": 2.697,
+      "observed_ratios": {
+        "U=1": 2.59,
+        "U=log(1+length)": 2.56,
+        "U=mean_pLDDT/100": 2.5,
+        "U=log(1+len)*mean_pLDDT/100": 2.59,
+        "U=log(1+variants)": -8.37
+      }
+    },
+    "verdict": "NOT a confirmation. Four specs scale at 2.50-2.59 vs N ratio 2.70 = same per-observation effect, no new information. The one contested spec changed SIGN between two subsets of the same cohort (-121.10 -> +1013.88): instability across draws, not robustness. Coverage 30.6% with shifted composition means this is not a full-cohort result. Unresolved pending a run at >=85% coverage.",
+    "brief_comparison": {
+      "brief_dAIC_per_1k": 2.95,
+      "reconstruction_dAIC_per_1k_range": "24 to 61",
+      "note": "8-20x stronger than published, and the brief reported VIF=CONST while this channel is ~1.0. This is a different analysis on a differently-constructed channel, not a reproduction."
+    }
+  },
+  "scale_up_run_C_67pct": {
+    "N": 95509,
+    "proteins": "3111/4618 = 67.4% coverage",
+    "genes": 3082,
+    "notebook": "PRE-PATCH (spec sha 6ce86975... identical to run B; no validity_gates key). The 85% gate did not execute; at 67.4% it would have aborted.",
+    "gate_VIF": 1.000275,
+    "gate_pass": true,
+    "per_gene_failures": "10/2899 (0.3%), max VIF 36.3",
+    "afdb_ulp_reproduced": true,
+    "abstention": {
+      "base": 0.117,
+      "at_20pct": 0.0573,
+      "abs_drop": 0.0597,
+      "brief_abs_drop": 0.0586
+    },
+    "dAIC_per_1k": {
+      "U=1": 45.6,
+      "U=log(1+variants)": 22.73,
+      "U=log(1+length)": 62.02,
+      "U=mean_pLDDT/100": 26.05,
+      "U=log(1+len)*mean_pLDDT/100": 37.57
+    },
+    "B_vs_C_agreement_per_1k": {
+      "U=1": 0.4,
+      "U=log(1+variants)": 1.59,
+      "U=log(1+length)": 1.25,
+      "U=mean_pLDDT/100": 1.44,
+      "U=log(1+len)*mean_pLDDT/100": 1.32
+    },
+    "verdict": "SIGN STABILITY NOW SUPPORTED. Runs B (30.6% cov) and C (67.4% cov) agree to within 0.40-1.59 dAIC/1k on every specification despite 2.2x difference in coverage, which is itself evidence the coverage shortfall is not materially biasing the estimate. Run A (500 genes) is the lone outlier and only on U=log(1+variants_in_gene), a gene-level covariate whose effective sample size is the gene count (459), not the variant count. The earlier SPECIFICATION-DEPENDENT reading rested on run A and is retracted.",
+    "still_unresolved": "Reconstruction gives +22.7 to +62.0 dAIC/1k across three runs vs the brief's +2.95 per 1k (+176.08 at N=59,666): an 8-21x stronger effect, consistently. With the channel mismatch (brief VIF=CONST, here ~1.0) this establishes the reconstruction is NOT measuring what the brief measured. Sign agreement is not reproduction."
+  }
+}

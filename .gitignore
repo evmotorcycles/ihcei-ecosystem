@@ -4,7 +4,6 @@ __pycache__/
 github_repositories_SYNTHETIC.csv
 yeast_feats_*.csv
 dgap_high_powered_results.csv
-govphys_quadratic_results.csv
 yeast_name_orf_map.csv
 
 # NOTE: yeast_interactome_DEG.csv, scer_essential_genes_DEG.csv and

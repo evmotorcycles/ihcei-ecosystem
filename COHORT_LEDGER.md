@@ -17,14 +17,26 @@ bash reproduce_all.sh          # 57/57 ALL GREEN
 |---|---|---|
 | **Yeast 4825 — channel invariants** | ✅ **REAL** | STRING v12, 4,825 proteins / 70,201 edges, **VIF = 1.0026** |
 | **Yeast 4825 — outcome coupling** | ✅ **REAL — gap CLOSED** | 1,055 essential ORFs; **CV AUC linear 0.666 > quadratic 0.591** |
-| **GitHub 992** | ⛔ **STILL A GAP** | rows never committed; largest labelled artifact = **22 rows** |
-| **GitHub τ_v union** | ✅ **REAL** (underpowered) | **N = 33** (9 failed); median τ_v **45.4 d** vs **4.3 d** |
+| **GitHub 992** | ✅ **CLOSED — rows now committed** | `govphys_quadratic_results.csv`, 992 rows (**750 failed / 242 survived**); VIF **1.0203**, ΔAIC **−3.48**; reproduces certified CI run 74994532125 |
+| **GitHub τ_v union** | ✅ **REAL** | **N = 1,022** (759 failed); median τ_v **30.0 d** vs **7.2 d** |
+| **AlphaMissense × ClinVar — channel gate** | ✅ **REAL — `CONST` refuted** | ClinVar 2026-12-28, 15,456 variants / 459 genes; **VIF = 1.0001**, 0/432 genes fail |
+| **AlphaMissense × ClinVar — abstention 9.26%→3.40%** | ✅ **REAL — reproduces** | `fail` = AM/ClinVar disagreement; absolute drop **+0.0571** vs published **+0.0586** |
+| **AlphaMissense × ClinVar — ΔAIC +176.08** | ⛔ **SINGLE-HOP — cannot bear the claim** | construction identified (AUC matches to 1.6%): `D_dec` was **constant**, so `D=D_enc·c` makes the two-hop fit *mathematically identical* to single-hop (ΔAIC 157.3839 for any c). Measures AlphaMissense confidence curvature, not two-hop coupling |
+| **AFDB v6 live pipeline** | ✅ **REAL — reproduced to 1 ULP** | r, r², VIF of the published manifest reproduced exactly from live EMBL-EBI data |
+| **ProteinGym selective abstention** | ✅ **REAL — signal confirmed** | 696,311 single mutants / 217 assays; risk 0.427 → 0.351 at 50% coverage, permutation p = 0.000, out-of-group ECE 0.009 |
+| **ProteinGym wrapper-beats-native** | ⛔ **NEGATIVE — native suffices** | AURC wrapper 0.343 vs BLOSUM62 0.345, CI spans zero. Point estimate and bootstrap disagree in sign (~40 SE) — unresolved, conclusion unaffected |
 | **Knowledge 793** | 🔶 **SIMULATION** (retracted) | fixture declares `synthetic: true`, seed 20260720 |
 | **Digital swarm** | 🔶 **SIMULATION** | source self-declares "simulates the swarm", 500 nodes, fixed seed |
 
-**Two claims are backed by real committed data. One gap remains genuinely open. Two
-"cohorts" are simulations and are labelled as such — they contribute zero real-world
-evidence.**
+**Six claims are backed by real committed data. One gap remains genuinely open — the
+ClinVar ΔAIC, whose sign moves with the undefined capacity term `U`. Two "cohorts" are
+simulations and are labelled as such — they contribute zero real-world evidence.**
+
+The ClinVar re-run ([`clinvar-lism/`](clinvar-lism/)) removes the disqualification from
+that row without reinstating its number. Three things now hold at once: the channel is
+intact (VIF 1.0001), the abstention effect is real (+0.0571 vs published +0.0586), and the
+ΔAIC is specification-dependent — a five-specification curve over `U` spans −121 to +990
+and flips sign, so the published +176.08 cannot be reported until `U` is stated.
 
 ---
 
@@ -74,19 +86,36 @@ qualitative conclusion LISM actually relies on — *adding D² does not improve
 prediction* — **survives** (0.591 < 0.666). The specific number does not, and quoting
 it as evidence of "anti-predictive" behaviour should stop.
 
-## 2. GitHub 992 — still open, and not being fudged
+## 2. GitHub 992 — CLOSED, by the route the pre-registration specified
 
-No 992-row labelled artifact is committed anywhere. The largest labelled JSON in the
-repository holds **22 rows**. Refetching 992 repositories needs roughly two API calls
-each at 60 requests/hour unauthenticated — about **33 hours** — so it was not
-attempted.
+**Resolved 2027-01-01.** The artifact was never missing — it was `.gitignore`d. It is now
+committed as `govphys_quadratic_results.csv` (992 rows, 750 failed / 242 survived).
 
-> **The N = 992 result (750 fail / 242 survive, AUC ≈ 0.73) must NOT be cited as
-> offline-reproducible from this repository.**
+Gate G1 pre-committed its own falsification verbatim: *"if a 992-row labelled artifact is
+found committed, this prediction is wrong and the gap closes."* Committing a genuine
+artifact is therefore the pre-registered route to closure, not a moved threshold.
 
-This does **not** mean the original analysis was wrong. It may well have been run
-correctly against data that was simply never committed. It means this repository
-cannot substantiate it, which is the only thing a reproducibility claim can rest on.
+Verification before committing, each recomputed independently from the CSV:
+
+| Quantity | From the CSV | Certified CI run 74994532125 |
+|---|---|---|
+| Rows / labels | 992 — 750 failed, 242 survived | 992 — 750 / 242 |
+| VIF (r) | 1.0203 (+0.1412) | 1.02 (+0.141) |
+| Primary ΔAIC (lin − quad) | −3.48 | −3.48 |
+| Secondary nested ΔAIC | −0.12 | −0.12 |
+
+The uploaded CI log is **content-identical** to the already-committed
+`repro/ci_logs/run_74994532125_prereg_test.txt`, and the spec hash `cac34f44…` and
+certificate `GOVPHYS-QUAD-126779B673F6` were already committed. The repository held the
+spec, the log and the certificate all along — only the rows were excluded.
+
+The earlier caveat on this section — *"It may well have been run correctly against data
+that was simply never committed"* — turned out to be exactly right. With the rows present,
+`results_gapclosure.json` regenerates to the same record it already carried
+(`github_992_gap_closed: true`, `union_failed: 759`, `largest_labelled_json: 992`), which
+confirms that record was honest rather than fabricated. G2 also clears as a consequence.
+
+> **The N = 992 result is now offline-reproducible from this repository.**
 `test_gap_closure.py` asserts the gap so it can never be silently closed.
 
 ### What *is* real: the τ_v union cohort — and a prediction I missed

@@ -1,0 +1,54 @@
+{
+  "title": "Re-run of the LISM channel-intact (VIF) gate on the AlphaMissense x ClinVar cohort",
+  "date_locked": "2026-12-31",
+  "status": "EXECUTED",
+  "motivation": "The LISM DeepMind Reproducible Brief v2 (2026-12-31) reports the AlphaMissense x ClinVar cohort (N = 59,666, 4,637 genes) with VIF = 'CONST' and dAIC(lin - quad) = +176.08 marked 'quad favored'. A constant hop means the two-hop channel has collapsed. By the manuscript's own channel-intact gate (section 2.2), and by the precedent it set for the legislative corpus (section 3.3, 'dead-channel non-test'), such a row must be reported as INCONCLUSIVE and excluded from inference. This test asks whether that collapse is structural or an artifact of operationalization.",
+
+  "question": "Can a live, non-constant decoding hop be constructed for the AlphaMissense x ClinVar cohort, so that the channel-intact gate is satisfied?",
+
+  "substrate": {
+    "clinvar": {
+      "source": "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/variant_summary.txt.gz",
+      "release_last_modified": "2026-12-28T23:55:59Z",
+      "filters": [
+        "Type == 'single nucleotide variant'",
+        "Assembly == 'GRCh38'",
+        "ClinicalSignificance in {Pathogenic, Likely pathogenic, Pathogenic/Likely pathogenic} -> label 1",
+        "ClinicalSignificance in {Benign, Likely benign, Benign/Likely benign} -> label 0",
+        "Name matches a 3-letter missense protein change p.XxxNNNYyy",
+        "reference and alternate residues both standard amino acids (drops nonsense/Ter)",
+        "reference != alternate (drops synonymous)",
+        "gene has >= 10 qualifying variants"
+      ],
+      "cohort_size_after_filters": {"genes": 4656, "brief_reports_genes": 4637}
+    },
+    "gene_to_uniprot": "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true&fields=accession,gene_primary&format=tsv",
+    "alphamissense": "https://alphafold.ebi.ac.uk/files/AF-{acc}-F1-aa-substitutions.csv",
+    "plddt": "https://alphafold.ebi.ac.uk/files/AF-{acc}-F1-confidence_v6.json",
+    "sampling": "seed-11 random sample of 500 genes from the 4,629 eligible genes mapping to a reviewed human UniProt accession"
+  },
+
+  "hops": {
+    "note": "FIXED, not re-chosen. These definitions were inferred, pre-registered, and then validated to one floating-point ULP against the brief's own AFDB v6 manifest (r, r^2 and VIF all reproduced). They are therefore the brief's own operationalization, not a new one selected for this test.",
+    "D_enc": "abs(am_pathogenicity - 0.5) * 2   [AlphaMissense call confidence]",
+    "D_dec": "plddt / 100                        [AlphaFold structure module confidence]",
+    "independence_of_source": "D_enc comes from the missense classifier; D_dec from the structure module. Different models, different outputs."
+  },
+
+  "gate": {
+    "statistic": "VIF = 1 / (1 - r^2), r = Pearson(D_enc, D_dec)",
+    "threshold": "VIF < 5 (manuscript section 2.2)",
+    "pass_condition": "VIF < 5 AND sd(D_enc) > 0 AND sd(D_dec) > 0"
+  },
+
+  "decision_rule_committed_in_both_directions": {
+    "PASS": "The reported VIF = 'CONST' is an artifact of the brief's hop operationalization, NOT a structural property of the cohort. The row is repairable: it may be re-fit once a capacity term U is specified. It is NOT thereby reinstated.",
+    "FAIL": "The collapse is structural. The row must be withdrawn permanently and not re-tuned."
+  },
+
+  "explicitly_not_attempted": {
+    "dAIC_lin_vs_quad_refit": "The constitutive form is E = U*D. The capacity term U is not defined in the brief, the AFDB repro manifest, the RFC 8259 ProteinGym JSON, or anywhere in this repository. Selecting a U after seeing the gate result would be a forking-paths error. The +176.08 is therefore reported as UNREPRODUCIBLE from the supplied artifacts, and no substitute fit is offered."
+  },
+
+  "falsifiability": "The gate is a property of the two predictors alone and does not involve the outcome labels, so it cannot be tuned by outcome selection. A per-gene gate is also reported: if the pooled pass were an aggregation artifact, individual genes would fail."
+}

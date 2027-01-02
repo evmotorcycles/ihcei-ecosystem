@@ -79,7 +79,7 @@ run "biomedical-agency: 4 telemetry laws on real yeast/PubMed/bioRxiv/GitHub (OQ
 run "bell-telemetry: Bell/CHSH nonlocality as device-independent telemetry (classical 2, quantum 2√2, PR-box rejected)" py bell-telemetry/test_bell.py
 run "knowledge-breakthroughs: status vs fidelity on real GitHub/HF/bioRxiv/PubMed — thesis FALSIFIED, null locked" py knowledge-breakthroughs/test_knowledge.py
 run "cohort-audit: Yeast 4825 / GitHub 992 / swarm evidentiary audit — gaps + simulations locked" py cohort-audit/test_cohort_audit.py
-run "cohort-audit: gap closure — yeast outcome CLOSED, GitHub 992 still open, G2 miss recorded" py cohort-audit/test_gap_closure.py
+run "cohort-audit: gap closure — yeast outcome CLOSED, GitHub 992 CLOSED (992 rows committed), G2 cleared" py cohort-audit/test_gap_closure.py
 run "ei-dashboards: ASSAY — real stack over real Qwen+DeepSeek repos + offline dashboards" node_test ei-dashboards/assay.test.mjs
 run "cairn: EI engine + Hinton Grand Canyon test (anti-overclaim control locked)" py cairn/test_ei_llm.py
 run "cairn CI: centric intelligence on real Qwen+DeepSeek — calibration gate FALSIFIED, locked" py cairn/test_ci.py
@@ -105,6 +105,7 @@ run "physics: 3D coordinate emergence"   py physics-agency/test_telemetric_3d.py
 run "physics: pre-registered locked run" py physics-agency/prereg/test_prereg.py
 run "physics: LMD spacetime-verdict-matrix (pre-registered)" py physics-agency/lmd/test_lmd.py
 run "physics: LMD vs 4 emergent-spacetime theories (honest)" py physics-agency/lmd/comparison/test_comparison.py
+run "clinvar-lism: channel-intact VIF gate on AlphaMissense x ClinVar (pre-registered; brief's CONST refuted)" py clinvar-lism/test_clinvar_gate.py
 
 echo
 echo "========================================================================"
